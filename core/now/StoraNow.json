@@ -1,0 +1,25 @@
+{
+  "id": "StoraNow",
+  "name": "SpaceUp",
+  "exe": "SpaceUp.exe",
+  "was": "StoraNow",
+  "color": "#2C7A2E",
+  "ko": "저장 공간 정리",
+  "en": "Frees up storage space",
+  "run": "SpaceUp",
+  "admin": true,
+  "log": ["%APPDATA%\\NAMU.LABS\\SpaceUp\\log.txt", "%APPDATA%\\NAMU.LABS\\StoraNow\\log.txt"],
+  "status": [
+    {"id": "drv", "args": ["drives", "--json"], "every": 60}
+  ],
+  "fields": [
+    {"id": "n", "ko": "드라이브", "en": "Drives", "from": "drv", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "free", "ko": "모두 합쳐 남은 공간", "en": "Free in total", "from": "drv:sum:free", "as": "size"}
+  ],
+  "line": [
+    {"if": "drv._n>0", "ko": "{drv:sum:free:size} 남음", "en": "{drv:sum:free:size} free"}
+  ],
+  "actions": [
+    {"id": "junk", "ko": "정리할 것 찾기", "en": "Look for junk", "args": ["junk", "--json"], "job": true, "ms": 300000, "result": [{"if": "_n>0", "ko": "정리할 수 있는 파일 {:sum:size:size}", "en": "{:sum:size:size} can be cleaned"}, {"ko": "정리할 것이 없습니다.", "en": "Nothing to clean."}], "hint": {"ko": "찾기만 하고 지우지 않습니다.", "en": "Only looks, deletes nothing."}}
+  ]
+}

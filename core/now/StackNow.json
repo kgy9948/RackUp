@@ -1,0 +1,11 @@
+{
+  "id": "StackNow",
+  "name": "JustStack",
+  "exe": "JustStack.exe",
+  "was": "StackNow",
+  "color": "#C74B0A",
+  "ko": "블록 쌓기 게임",
+  "en": "Block stacking game",
+  "run": "JustStack",
+  "log": ["%APPDATA%\\NAMU.LABS\\JustStack\\log.txt", "%APPDATA%\\NAMU.LABS\\StackNow\\log.txt"]
+}

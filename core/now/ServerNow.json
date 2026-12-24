@@ -1,0 +1,20 @@
+{
+  "id": "ServerNow",
+  "name": "ServerNow",
+  "exe": "ServerNow.exe",
+  "color": "#4D5F94",
+  "ko": "옛 파일 서버. SNCNow 로 합쳐졌습니다",
+  "en": "Old file server, now part of SNCNow",
+  "run": "ServerNow",
+  "log": ["%APPDATA%\\NAMU.LABS\\ServerNow\\log.txt"],
+  "ro": true,
+  "status": [
+    {"id": "st", "args": ["status", "--json"], "every": 30}
+  ],
+  "fields": [
+    {"id": "ports", "ko": "여는 문", "en": "Doors", "from": "st", "as": "parts", "parts": [{"if": "sftp=true", "ko": "SFTP {sftpPort}", "en": "SFTP {sftpPort}"}, {"if": "ftp=true", "ko": "FTP {ftpPort}", "en": "FTP {ftpPort}"}, {"if": "dav=true", "ko": "WebDAV {davPort}", "en": "WebDAV {davPort}"}]},
+    {"id": "users", "ko": "사용자", "en": "Users", "from": "st.users", "as": "count", "unit": {"ko": "명", "en": ""}}
+  ],
+  "line": [],
+  "actions": []
+}

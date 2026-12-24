@@ -1,0 +1,13 @@
+{
+  "id": "ReNow",
+  "name": "Rewynd",
+  "exe": "Rewynd.exe",
+  "was": "ReNow",
+  "color": "#CF2B4E",
+  "ko": "화면 녹화와 다시 보기 저장",
+  "en": "Screen recording and instant replays",
+  "tray": "--tray",
+  "run": "Rewynd",
+  "log": ["%APPDATA%\\Rewynd\\log.txt", "%APPDATA%\\ReNow\\log.txt", "{dir}\\log.txt"],
+  "quitask": {"ko": "녹화나 다시 보기 저장이 멈춥니다.", "en": "Recording and the replay buffer stop."}
+}

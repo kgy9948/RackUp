@@ -1,0 +1,12 @@
+{
+  "id": "PlayNowStream",
+  "name": "CouchOn Stream",
+  "exe": "CouchOnStream.exe",
+  "was": "PlayNowStream",
+  "color": "#B62779",
+  "ko": "PC 끼리 게임 화면 나누기",
+  "en": "Shares game screens between PCs",
+  "tray": "--tray",
+  "run": "CouchOnStream",
+  "log": ["%APPDATA%\\NAMU.LABS\\CouchOnStream\\log.txt", "%APPDATA%\\NAMU.LABS\\PlayNowStream\\log.txt"]
+}

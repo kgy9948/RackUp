@@ -1,0 +1,14 @@
+// 웹 터미널: 여러 개를 탭으로. 로그인한 사용자의 권한으로만 돈다
+import { t, h, fill, icon, btn, op, empty, fail } from '../ui.js';
+import { select, me, near, state, toast, call } from '../core.js';
+let n = 0;
+export default function (pg) {
+  pg.frame(t('터미널', 'Terminal'), { wide: true }); if (!me.v.term || me.v.role !== 'admin') { pg.say(''); pg.put(empty(t('이 기기에는 터미널 권한이 없습니다. PC 의 RackUp 앱에서 ‘기기와 접속’ › 이 기기 › 터미널을 켜세요.', 'This device has no terminal permission. On the PC, open Devices & access, pick this device and turn on Terminal.'))); return; }
+  pg.say(t('PC 에 로그인한 사용자의 권한으로 실행됩니다. 여닫은 때는 기록에 남습니다.', 'Runs with the rights of the signed-in user. Opening and closing is logged.')); let shell = LSH[0][0], cur = null; const T = new Map(), bar = h('div.tabs'), box = h('div.terms'), keys = h('div.tkeys', [['Esc', '\x1b'], ['Tab', '\t'], ['Ctrl+C', '\x03'], ['Ctrl+D', '\x04'], ['↑', '\x1b[A'], ['↓', '\x1b[B'], ['←', '\x1b[D'], ['→', '\x1b[C']].map(([a, k]) => h('button.nt-btn', { type: 'button', onclick: () => T.get(cur)?.f.contentWindow.postMessage({ key: k }, location.origin) }, a)));
+  const draw = () => { fill(bar, [...T.values()].map(x => h('button', { type: 'button', 'aria-selected': String(x.id === cur), onclick: () => { cur = x.id; draw(); } }, x.title, h('span.x', { role: 'button', 'aria-label': t('닫기', 'Close'), onclick: e => { e.stopPropagation(); close(x.id); } }, '×')))); for (const x of T.values()) x.f.hidden = x.id !== cur; };
+  const close = id => { const x = T.get(id); if (!x) return; x.f.remove(); T.delete(id); if (cur === id) cur = [...T.keys()].pop() ?? null; draw(); };
+  async function open() { try { await op('host.proof', { confirm: true }).catch(e => { if (e.code !== 'no_op') throw e; }); } catch (e) { return fail(e); } const id = String(++n), f = h('iframe', { src: `term.html?id=${id}&shell=${encodeURIComponent(shell)}`, title: t('터미널', 'Terminal') }); T.set(id, { id, f, title: LSH.find(x => x[0] === shell)[1] }); cur = id; box.append(f); draw(); }
+  const msg = e => { if (e.origin !== location.origin || !e.data?.term) return; const x = T.get(e.data.term); if (!x || e.source !== x.f.contentWindow) return; if (e.data.ev === 'title') { x.title = e.data.title || x.title; draw(); } else if (e.data.ev === 'end') { toast(t('터미널이 끝났습니다', 'Terminal ended')); close(x.id); } else if (e.data.ev === 'fail') { close(x.id); toast(state.hello?.demo ? t('예시 화면에서는 열 수 없습니다.', 'Not available in the demo.') : t('터미널을 열지 못했습니다.', 'Could not open a terminal.'), true); } }; addEventListener('message', msg); pg.off(() => removeEventListener('message', msg));
+  pg.put(h('div.toolbar', select(LSH, shell, v => shell = v, t('셸', 'Shell')), btn(t('새 터미널', 'New terminal'), open, 'primary', 'plus')), bar, box, keys);
+}
+const LSH = state.hello?.win === false ? [['', 'Shell']] : [['', 'PowerShell'], ['pwsh', 'PowerShell 7'], ['cmd', t('명령 프롬프트', 'Command Prompt')]];

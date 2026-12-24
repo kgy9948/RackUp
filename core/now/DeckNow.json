@@ -1,0 +1,12 @@
+{
+  "id": "DeckNow",
+  "name": "TapDeck",
+  "exe": "TapDeck.exe",
+  "was": "DeckNow",
+  "color": "#8A35BF",
+  "ko": "태블릿 · 휴대폰을 조작판으로",
+  "en": "Turns a tablet or phone into a control deck",
+  "tray": "--tray",
+  "run": "TapDeck",
+  "log": ["%APPDATA%\\PCLink\\host.log"]
+}

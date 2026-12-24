@@ -1,0 +1,11 @@
+{
+  "id": "ShootNow",
+  "name": "JustShoot",
+  "exe": "JustShoot.exe",
+  "was": "ShootNow",
+  "color": "#B25406",
+  "ko": "1인칭 슈팅 게임",
+  "en": "First-person shooter",
+  "run": "JustShoot",
+  "log": ["%APPDATA%\\NAMU.LABS\\JustShoot\\log.txt", "%APPDATA%\\NAMU.LABS\\ShootNow\\log.txt"]
+}

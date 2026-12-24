@@ -1,0 +1,12 @@
+{
+  "id": "ShareNow",
+  "name": "PassOver",
+  "exe": "PassOver.exe",
+  "was": "ShareNow",
+  "color": "#3647C9",
+  "ko": "파일 · 글 보내고 받기",
+  "en": "Sends and receives files and text",
+  "run": "PassOver",
+  "tray": "--tray",
+  "log": ["%APPDATA%\\PassOver\\log.txt", "%APPDATA%\\ShareNow\\log.txt"]
+}

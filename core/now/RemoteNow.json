@@ -1,0 +1,13 @@
+{
+  "id": "RemoteNow",
+  "name": "FarHand",
+  "exe": "FarHand.exe",
+  "was": "RemoteNow",
+  "color": "#6B3FD4",
+  "ko": "휴대폰으로 이 PC 화면 조작",
+  "en": "Remote control from a phone",
+  "tray": "--tray",
+  "run": "FarHand",
+  "log": ["%APPDATA%\\FarHand\\host.log", "%APPDATA%\\RemoteNow\\host.log"],
+  "quitask": {"ko": "FarHand 로 이 PC 를 보고 있다면 연결이 끊깁니다.", "en": "If you are viewing this PC through FarHand, it will disconnect."}
+}

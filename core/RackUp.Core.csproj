@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    rackup : RackUp 의 핵심 (호스트 + 웹 페이지 + 명령줄 + top 화면 + 권한 도우미). Windows · Linux 같은 소스.
+    Windows : dotnet publish -c Release -r win-x64      → rackup.exe (NativeAOT, 런타임 필요 없음)
+    Linux   : dotnet publish -c Release -r linux-x64    → rackup     (한 파일, 런타임 포함)
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>rackup</AssemblyName>
+    <RootNamespace>RackUp</RootNamespace>
+    <Version>0.9.5</Version>
+    <Product>RackUp</Product>
+    <Company>NAMU.LABS</Company>
+    <Description>RackUp host</Description>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ApplicationIcon>..\app.ico</ApplicationIcon>
+    <ApplicationManifest>core.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);CA1416;SYSLIB0014;CS8632;IL2026;IL3050</NoWarn>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <StaticWebAssetsEnabled>false</StaticWebAssetsEnabled>
+    <EnableDefaultContentItems>false</EnableDefaultContentItems>
+    <EnableRequestDelegateGenerator>false</EnableRequestDelegateGenerator>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebugType Condition="'$(Configuration)'=='Release'">none</DebugType>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('win'))">
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <StackTraceSupport>true</StackTraceSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="$(RuntimeIdentifier.StartsWith('linux'))">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="web\**" LogicalName="web/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="now\**" LogicalName="now/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="CHANGELOG.md" Condition="Exists('..\CHANGELOG.md')" />
+  </ItemGroup>
+</Project>

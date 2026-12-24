@@ -1,0 +1,26 @@
+{
+  "id": "ZipNow",
+  "name": "PackRat",
+  "exe": "PackRat.exe",
+  "was": "ZipNow",
+  "color": "#1F5BD8",
+  "ko": "압축과 압축 풀기",
+  "en": "Archives and extraction",
+  "run": "PackRat",
+  "log": ["%APPDATA%\\NAMU.LABS\\PackRat\\log.txt", "%APPDATA%\\NAMU.LABS\\ZipNow\\log.txt"],
+  "status": [
+    {"id": "shell", "args": ["shell", "status"], "every": 120},
+    {"id": "assoc", "args": ["assoc", "status"], "every": 120}
+  ],
+  "fields": [
+    {"id": "shell", "ko": "탐색기 오른쪽 클릭 메뉴", "en": "Explorer menu", "from": "shell._code=0", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}},
+    {"id": "assoc", "ko": "압축 파일을 PackRat 으로 열기", "en": "Archives open with PackRat", "from": "assoc._code=0", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}}
+  ],
+  "line": [],
+  "actions": [
+    {"id": "shell.on", "ko": "탐색기 메뉴 켜기", "en": "Turn Explorer menu on", "args": ["shell", "on", "-y"], "if": "shell._code!=0", "undo": "shell.off"},
+    {"id": "shell.off", "ko": "탐색기 메뉴 끄기", "en": "Turn Explorer menu off", "args": ["shell", "off", "-y"], "if": "shell._code=0", "undo": "shell.on"},
+    {"id": "assoc.on", "ko": "압축 파일 연결 켜기", "en": "Turn file association on", "args": ["assoc", "on", "-y"], "if": "assoc._code!=0", "undo": "assoc.off"},
+    {"id": "assoc.off", "ko": "압축 파일 연결 끄기", "en": "Turn file association off", "args": ["assoc", "off", "-y"], "if": "assoc._code=0", "undo": "assoc.on"}
+  ]
+}

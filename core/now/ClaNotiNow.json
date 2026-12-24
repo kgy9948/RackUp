@@ -1,0 +1,17 @@
+{
+  "id": "ClaNotiNow",
+  "name": "PingMen",
+  "exe": "PingMen.exe",
+  "was": "ClaNotiNow",
+  "color": "#2C7A2E",
+  "ko": "작업이 끝나면 휴대폰으로 알림",
+  "en": "Tells your phone when work is done",
+  "run": "PingMen",
+  "log": ["%APPDATA%\\PingMen\\log.txt", "%LOCALAPPDATA%\\PingMen\\log.txt", "%APPDATA%\\ClaNotiNow\\log.txt", "%LOCALAPPDATA%\\ClaNotiNow\\log.txt"],
+  "status": [],
+  "fields": [],
+  "line": [],
+  "actions": [
+    {"id": "test", "ko": "시험 알림 보내기", "en": "Send a test notification", "args": ["test"], "ms": 20000}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "MapNow",
+  "name": "SwiftHaul",
+  "exe": "SwiftHaul.exe",
+  "was": "MapNow",
+  "color": "#0A6FB8",
+  "ko": "빠른 파일 복사 · 이동",
+  "en": "Fast file copy and move",
+  "run": "SwiftHaul",
+  "log": ["%APPDATA%\\NAMU.LABS\\SwiftHaul\\log.txt", "%APPDATA%\\NAMU.LABS\\MapNow\\log.txt"],
+  "status": [
+    {"id": "dev", "args": ["devices", "--json"], "every": 30},
+    {"id": "shell", "args": ["shell", "status"], "every": 120}
+  ],
+  "fields": [
+    {"id": "rem", "ko": "이동식 드라이브", "en": "Removable drives", "from": "dev.removable", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "phones", "ko": "연결한 기기", "en": "Connected devices", "from": "dev.devices", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "shell", "ko": "탐색기 오른쪽 클릭 메뉴", "en": "Explorer menu", "from": "shell._code=0", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}}
+  ],
+  "line": [
+    {"if": "dev.removable._n>0", "ko": "이동식 드라이브 {dev.removable:count}개", "en": "Removable drives: {dev.removable:count}"}
+  ],
+  "actions": [
+    {"id": "shell.on", "ko": "탐색기 메뉴 켜기", "en": "Turn Explorer menu on", "args": ["shell", "on", "-y"], "if": "shell._code!=0", "undo": "shell.off"},
+    {"id": "shell.off", "ko": "탐색기 메뉴 끄기", "en": "Turn Explorer menu off", "args": ["shell", "off", "-y"], "if": "shell._code=0", "undo": "shell.on"}
+  ]
+}

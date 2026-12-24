@@ -1,0 +1,105 @@
+# RackUp 앱 창의 영어 표
+{0} / {1} 단계	Step {0} of {1}
+모양	Look
+테마와 언어를 고릅니다.	Choose the theme and language.
+밝게	Light
+어둡게	Dark
+자동 (Windows 따라감)	Auto (follow Windows)
+설정에서 언제든 바꿀 수 있습니다.	You can change these any time in the settings.
+바꾼 것이 없습니다 — 지금까지의 설정 그대로 씁니다.	Nothing was changed. Your current settings stay.
+이 안내는 앱 설정의 '처음 설정 다시' 로 언제든 다시 열 수 있습니다.	Open this guide again any time with “Run setup again” in App settings.
+관리 기능이 바로 꺼졌습니다 (코드 {0}).	The host stopped right away (code {0}).
+{0} 파일이 없습니다. RackUp 을 다시 설치하세요.	{0} is missing. Install RackUp again.
+연결이 끊겼습니다.	Disconnected.
+관리 기능이 아직 켜지지 않았습니다.	The host is not running yet.
+응답이 없습니다.	No answer.
+내 PC	My PC
+앱 설정	App settings
+관리 기능을 켜는 중입니다	Starting the host
+관리자 확인하고 열기	Confirm as administrator
+RackUp 이 Windows 서비스로 돌고 있습니다. 이 앱에서 관리하려면 관리자 확인이 한 번 필요합니다.	RackUp runs as a Windows service. To manage it from this app, confirm once as administrator.
+새 기기가 연결하려고 합니다	A new device wants to connect
+확인 번호 {0}	match number {0}
+열기	Open
+새 기기 연결	Add a device
+끝내기	Quit
+켜는 중	starting
+켜짐	on
+서비스로 켜짐	on (service)
+RackUp 은 계속 켜져 있습니다	RackUp keeps running
+알림 영역의 아이콘에서 다시 열거나 끝낼 수 있습니다.	Open or quit it from its icon in the notification area.
+이 창과 알림에 대한 설정입니다. 원격 접속과 기기는 '내 PC' 화면의 설정에 있습니다.	Settings for this window and its notifications. Remote access and devices are in the settings under “My PC”.
+화면	Look
+켜기와 알림	Startup and notifications
+Windows 에 로그인하면 자동으로 켜기 (알림 영역에서 시작)	Start when I sign in to Windows (in the notification area)
+창을 닫아도 알림 영역에서 계속 켜 두기	Keep running in the notification area when the window is closed
+새 기기가 연결을 요청하면 알리기	Notify me when a new device asks to connect
+PC 상태 알림 보여 주기	Show alerts about this PC
+앱을 끝내면 원격 접속도 함께 멈춥니다. 로그인하기 전에도 접속하려면 '내 PC' › 설정 › 인증서 · 백업에서 Windows 서비스로 켜세요.	Remote access stops when you quit the app. To reach this PC before sign-in, turn on the Windows service under My PC › Settings › Certificate and backup.
+관리 권한	Admin rights
+켜져 있습니다. 서비스 · 방화벽 · 사용자처럼 관리자만 할 수 있는 일도 RackUp 에서 됩니다.	On. RackUp can also do what only administrators may, such as services, the firewall and users.
+서비스가 맡고 있습니다. 따로 켤 필요가 없습니다.	The service takes care of this. Nothing to turn on.
+꺼져 있습니다. 상태 보기와 내 프로그램 끄기는 되지만, 서비스 · 방화벽 · 사용자를 바꾸려면 켜야 합니다.	Off. You can see the state and end your own programs, but changing services, the firewall or users needs this.
+켜면 Windows 가 관리자 확인을 한 번 묻습니다. RackUp 을 끝내거나 30분 동안 쓰지 않으면 저절로 꺼집니다.	Windows asks once for administrator approval. It turns off when you quit RackUp or after 30 minutes without use.
+관리 권한 끄기	Turn off admin rights
+관리 권한 켜기	Turn on admin rights
+처음 설정 다시	Run setup again
+설정 폴더 열기	Open the settings folder
+설정 · 기록 위치: 	Settings and logs: 
+그 PC 에 연결하는 중입니다	Connecting to that PC
+다른 기기에서 접속	Access from other devices
+휴대폰이나 다른 PC 에서 이 PC 를 보고 관리할 수 있게 합니다. 지금은 꺼져 있습니다.	See and manage this PC from your phone or another PC. It is off now.
+원격 접속	Remote access
+다른 기기의 접속을 받기	Accept other devices
+Windows 방화벽에서 RackUp 허용하기 (관리자 확인이 한 번 뜹니다)	Allow RackUp in Windows Firewall (Windows asks once for approval)
+같은 네트워크와 Tailscale 에서만 닿습니다. 인터넷에는 열지 않습니다.\n처음 접속하는 기기는 이 PC 에서 허용하고 PIN 을 넣어야 합니다.	Reachable only from your own network and Tailscale, not from the internet.\nA new device must be allowed on this PC and enter a PIN.
+허용하지 않으면 켜 두어도 다른 기기에서 닿지 않을 수 있습니다.	Without this, other devices may not reach the PC even when access is on.
+켜면 그 기기에서 이 PC 의 프로그램을 끄고 파일을 볼 수 있으니, 내가 쓰는 네트워크에서만 켜세요. 나중에 '내 PC' › 설정 › 연결에서 언제든 끌 수 있습니다.	Devices you allow can end programs and see files on this PC, so turn it on only in a network you trust. You can turn it off any time under My PC › Settings › Connection.
+원격 접속: 켬	Remote access: on
+Windows 방화벽: 허용함	Windows Firewall: allowed
+방화벽은 바꾸지 않았습니다. '내 PC' › 설정 › 연결에서 다시 할 수 있습니다.	The firewall was not changed. Try again under My PC › Settings › Connection.
+켜기	Startup
+언제 켜져 있을지 정합니다.	Choose when it runs.
+자동으로 켜기	Start automatically
+원격 접속은 RackUp 이 켜져 있을 때만 됩니다.	Remote access works only while RackUp is running.
+로그인하면 자동으로 켜기: 켬	Start at sign-in: on
+로그인하면 자동으로 켜기: 끔	Start at sign-in: off
+알림 영역에서 계속 켜 두기: 켬	Keep running in the notification area: on
+알림 영역에서 계속 켜 두기: 끔	Keep running in the notification area: off
+시작하기를 누르면 이 PC 의 상태가 보입니다. 다른 기기를 연결하려면 왼쪽 메뉴의 '기기와 접속'에서 '새 기기 연결'을 누르세요.	Press Start to see this PC. To connect another device, choose “Add a device” under “Devices && access” on the left.
+시작하기	Start
+화면을 여는 중입니다	Opening
+이 PC 에 WebView2 가 없어 앱 안에서 화면을 보여 줄 수 없습니다. 브라우저로 여는 것은 됩니다.	WebView2 is not on this PC, so the page cannot be shown inside the app. Opening it in a browser works.
+브라우저로 열기	Open in a browser
+그 주소의 인증서 지문이 등록할 때와 다릅니다. 다른 PC 이거나 누군가 끼어든 것일 수 있어 열지 않았습니다. 그 PC 에서 인증서를 새로 만들었다면 목록에서 지우고 다시 추가하세요.	The certificate fingerprint differs from the saved one. It may be another PC or someone in between, so it was not opened. If the certificate was renewed on that PC, remove it from the list and add it again.
+화면을 열지 못했습니다. 관리 기능이 켜지는 중일 수 있습니다.	The page could not be opened. The host may still be starting.
+그 PC 에 닿지 못했습니다. 켜져 있는지, RackUp 의 원격 접속이 켜져 있는지 확인하세요.	That PC could not be reached. Check that it is on and accepts remote access in RackUp.
+화면을 그리는 부분이 멈췄습니다.	The page renderer stopped.
+처음 설정	Setup
+건너뛰기	Skip
+이전	Back
+다음	Next
+준비 끝	All set
+바꾼 것	What changed
+건너뛴 단계	Skipped steps
+기본은 '자동' — Windows 의 밝은 · 어두운 모드와 표시 언어를 따릅니다.	“Auto” follows the light or dark mode and the display language of Windows.
+메모리 {0}%	Memory {0}%
+메모리 비우기	Free memory
+메모리	Memory
+알림 영역 아이콘에 메모리 사용률 보이기	Show memory use on the tray icon
+끔	Off
+다른 앱이 이미 쓰는 단축키입니다. 다른 것을 고르세요.	Another app already uses that shortcut. Pick another one.
+쉬는 앱만	Idle apps only
+가볍게 (덜 쓰는 캐시)	Light (least used cache)
+캐시 모두	All cache
+모두	Everything
+메모리 비우기 단축키	Shortcut to free memory
+단축키로 비울 것	What the shortcut frees
+'쉬는 앱만' 말고는 관리 권한이 켜져 있어야 합니다. 자동 정리는 '내 PC' › 메모리에서 정합니다.	All but “Idle apps only” need admin rights. Automatic clean-up is set under My PC › Memory.
+남은 메모리 {0} → {1}	Free memory {0} → {1}
+비웠지만 남은 메모리는 늘지 않았습니다.	Done, but free memory did not grow.
+새 버전	New versions
+하루에 한 번 확인하고 받아 두기	Check once a day and download
+RackUp 을 끝낼 때 받아 둔 버전 설치	Install the downloaded version when RackUp closes
+업데이트는 이 창에서만 시작됩니다. 웹 페이지나 다른 기기에서는 시킬 수 없습니다.	Updates start only from this window. The web page and other devices cannot start one.
+관리 권한이 켜져 있습니다. 앱 설정에서 끈 다음 업데이트하세요.	Admin rights are on. Turn them off in the app settings, then update.

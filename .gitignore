@@ -1,0 +1,25 @@
+# build output
+bin/
+obj/
+out/
+*.user
+.vs/
+
+# Android (android/)
+**/build/
+**/.gradle/
+**/.kotlin/
+**/.cxx/
+**/.idea/
+*.apk
+*.aab
+**/local.properties
+**/signing/
+*.jks
+*.keystore
+**/keystore.properties
+
+# 시험 결과
+/work/
+/shots/
+__pycache__/

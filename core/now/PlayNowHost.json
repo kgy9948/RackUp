@@ -1,0 +1,30 @@
+{
+  "id": "PlayNowHost",
+  "name": "StreamOn",
+  "exe": "StreamOn.exe",
+  "was": "playnowhost",
+  "color": "#B62779",
+  "ko": "게임 화면을 휴대폰 · 태블릿으로 보내는 서버",
+  "en": "Streams games to phones and tablets",
+  "run": "StreamOn",
+  "find": {"service": "PlayNowHostService", "folder": ["%ProgramFiles%\\StreamOn", "%ProgramFiles%\\PlayNow Host"]},
+  "ctl": "service",
+  "status": [
+    {"id": "st", "file": "{dir}\\config\\playnow-status.json", "every": 5, "need": "run"}
+  ],
+  "fields": [
+    {"id": "state", "ko": "상태", "en": "State", "from": "st.state", "as": "map", "event": true, "map": {"idle": {"ko": "기다리는 중", "en": "Waiting"}, "connected": {"ko": "기기가 연결됨", "en": "Device connected"}, "streaming": {"ko": "스트리밍 중", "en": "Streaming"}, "stopped": {"ko": "멈춤", "en": "Stopped"}}},
+    {"id": "n", "ko": "접속한 기기", "en": "Clients", "from": "st.clients", "as": "num", "unit": {"ko": "대", "en": ""}, "event": true},
+    {"id": "res", "ko": "화면", "en": "Picture", "from": "st.client", "as": "parts", "parts": [{"if": "width>0", "ko": "{width}×{height} · {fps}fps", "en": "{width}×{height}, {fps} fps"}]},
+    {"id": "hdr", "ko": "HDR", "en": "HDR", "from": "st.client.hdr", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}},
+    {"id": "app", "ko": "연 앱", "en": "App", "from": "st.app", "as": "text", "priv": true},
+    {"id": "who", "ko": "기기 이름", "en": "Device", "from": "st.client.name", "as": "text", "priv": true},
+    {"id": "pair", "ko": "연결 코드를 기다림", "en": "Waiting for a pairing code", "from": "st.pairing", "as": "bool", "on": {"ko": "예", "en": "Yes"}, "off": {"ko": "아니요", "en": "No"}}
+  ],
+  "line": [
+    {"if": "st.state=streaming", "ko": "스트리밍 중 · {st.client.width}×{st.client.height} {st.client.fps}fps", "en": "Streaming, {st.client.width}×{st.client.height} {st.client.fps} fps"},
+    {"if": "st.state=connected", "ko": "기기 {st.clients}대 연결됨", "en": "Devices connected: {st.clients}"},
+    {"if": "st.state=idle", "ko": "접속 기다리는 중", "en": "Waiting for a device"}
+  ],
+  "actions": []
+}

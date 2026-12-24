@@ -1,0 +1,768 @@
+{
+"_skip": [
+"now.icons",
+"prog.far",
+"prog.icons"
+],
+"_ask": {
+"sys.history": {
+"range": "1h",
+"keys": [
+"cpu",
+"mem"
+]
+},
+"proc.detail": {
+"pid": 6120
+},
+"svc.detail": {
+"name": "RpcSs"
+},
+"power.log": {
+"days": 30
+},
+"peer.check": {
+"id": "demo1"
+},
+"file.list": {
+"path": "/demo"
+},
+"file.text": {
+"path": "/demo/a.txt"
+},
+"user.list": {},
+"group.list": {},
+"evt.channels": {},
+"evt.read": {
+"channel": "System"
+},
+"job.list": {},
+"clean.junk": {},
+"alert.get": {},
+"net.scan": {},
+"dev.list": {},
+"acc.list": {},
+"log.audit": {
+"max": 5
+},
+"now.events": {
+"days": 14
+},
+"pair.list": {},
+"pin.get": {},
+"pin.new": {
+"role": "view"
+},
+"net.ping": {
+"host": "example"
+},
+"now.act": {
+"id": "GOptiNow",
+"act": "start"
+},
+"auto.choices": {},
+"mem.clean": {
+"level": "light"
+},
+"scene.run": {
+"id": "game"
+},
+"prog.detail": {
+"id": "0"
+},
+"prog.usage": {
+"days": 7
+},
+"prog.icons": {
+"ids": []
+}
+},
+"sys.info": [
+null,
+"fixed facts about the PC. `host`/`user` are blank when the PC hides its name"
+],
+"sys.stats": [
+null,
+"latest sample (same object as the live `stats` event). `gpu` may be empty, `temp`/`fan`/`watt` may be missing"
+],
+"sys.history": [
+"range:10m|1h|6h|24h|7d|30d|1y, keys:[text]",
+"graph data, up to 700 points per key, `null` = no data. Keys: cpu mem gpu vram (%), diskR diskW netR netW (bytes/s), cpuT gpuT (°C)"
+],
+"proc.list": [
+null,
+"all processes. `cpu` is % of the whole PC, `mem` private working set, `sys:true` = Windows core, cannot be touched. For a list on screen use the live `procs` event"
+],
+"proc.detail": [
+null,
+"one process. `cmd` and `modules` only for operate and above. `why` = reason it is protected"
+],
+"proc.kill": [
+"pid:int!, start:int, tree:bool",
+"end it. Send `start` from the list so that a reused number is never hit. `tree` = children too"
+],
+"proc.priority": [
+"pid:int!, level:idle|below|normal|above|high",
+"set the priority"
+],
+"proc.affinity": [
+null,
+"cores it may use, as a hex mask (`cores` in proc.detail = all)"
+],
+"proc.eco": [
+null,
+"efficiency mode"
+],
+"proc.suspend": [
+null,
+"`on:true` pauses, `on:false` continues"
+],
+"proc.start": [
+null,
+"run a program as the signed-in user. Needs the **term** permission"
+],
+"svc.list": [
+null,
+"services. `state`: running stopped starting stopping paused. `start`: auto delayed manual disabled"
+],
+"svc.detail": [
+null,
+"one service. `why` = why it may not be stopped"
+],
+"svc.act": [
+"name:text!, act:start|stop|restart, deps:bool",
+"error `deps` = other services would stop too; ask, then send again with `deps:true`"
+],
+"svc.type": [
+"name:text!, type:auto|delayed|manual|disabled",
+"start type"
+],
+"task.list": [
+null,
+"scheduled tasks"
+],
+"task.act": [
+"path:text!, act:run|stop|enable|disable|delete",
+"enable, disable and delete need admin"
+],
+"task.new": [
+"name:text!, cmd:text!, when:daily|weekly|once|logon|boot, time:HH:mm, day:MON…SUN",
+"new task as the signed-in user. Needs the **term** permission"
+],
+"startup.list": [
+null,
+"programs that open at sign-in. `admin` = needs admin rights to change"
+],
+"startup.set": [
+null,
+"switch one on or off"
+],
+"disk.volumes": [
+null,
+"drives"
+],
+"disk.physical": [
+null,
+"disks and their health: `good` `warn` `bad` or empty"
+],
+"disk.map": [
+null,
+"job: folder sizes. Result = tree of `{name, size, dir, kids}`"
+],
+"clean.junk": [
+null,
+"job: finds junk. Result `{cats:[{id, ko, en, …, size, on}]}`"
+],
+"clean.run": [
+null,
+"job: deletes the chosen kinds of junk"
+],
+"clean.large": [
+null,
+"job: files over `min` bytes. Result `{count, size, items:[{id, name, dir, size, time}]}`"
+],
+"clean.dup": [
+null,
+"job: same files. Result `{waste, groups:[{size, items:[…]}]}`"
+],
+"clean.delete": [
+null,
+"moves files found by the job `job` to the recycle bin. Only ids of that job"
+],
+"job.get": [
+null,
+"state of a job. Ask every 350 ms or slower until `done`; then `error` or `result`"
+],
+"job.list": [
+null,
+"jobs of this run"
+],
+"job.stop": [
+null,
+"stop it"
+],
+"mem.status": [
+null,
+"`detail:false` = `standby`, `modified`, `zero` need admin rights on the PC. `packed` = compressed, `pages` = page files"
+],
+"mem.trim": [
+null,
+"older form of `mem.clean` with level apps"
+],
+"mem.clean": [
+"level:apps|light|standby|all, what:[apps|ws|modified|cache|low|standby|combine]",
+"`level` = apps (idle apps only, no admin rights needed), light, standby, all; or a list `what`. `before`/`after` = free memory, `freed` is the difference and may be 0"
+],
+"net.ifaces": [
+null,
+"adapters"
+],
+"net.conns": [
+null,
+"open connections and listening ports"
+],
+"net.flush": [
+null,
+"empty the DNS cache"
+],
+"net.dns": [
+null,
+"empty list = automatic"
+],
+"net.nic": [
+null,
+"adapter on/off. The adapter you came in through is refused"
+],
+"net.wifi": [
+null,
+"Wi-Fi networks. `scan:true` searches again"
+],
+"net.ping": [
+null,
+"ping from that PC"
+],
+"net.trace": [
+null,
+"route from that PC"
+],
+"net.lookup": [
+null,
+"name lookup from that PC"
+],
+"net.wol": [
+null,
+"wake a device on that PC's network"
+],
+"net.scan": [
+null,
+"devices that PC has seen on its network"
+],
+"fw.list": [
+null,
+"firewall state and rules; `mine` = made by RackUp"
+],
+"fw.add": [
+"name, dir:in|out, proto:TCP|UDP, port, allow:bool, profile:Private|Domain|Public|Any",
+"new rule"
+],
+"fw.del": [
+null,
+"only rules made by RackUp"
+],
+"fw.set": [
+null,
+"switch a rule"
+],
+"share.list": [
+null,
+"shared folders and who is connected"
+],
+"share.add": [
+null,
+"share a folder"
+],
+"share.del": [
+null,
+"stop sharing, files stay"
+],
+"user.list": [
+null,
+"accounts"
+],
+"group.list": [
+null,
+"groups"
+],
+"user.add": [
+null,
+"new standard account"
+],
+"user.del": [
+null,
+"delete the account"
+],
+"user.enable": [
+null,
+"switch the account"
+],
+"user.password": [
+null,
+"new password. Never store it in the app"
+],
+"user.group": [
+null,
+"add to or remove from a group"
+],
+"upd.state": [
+null,
+"`fresh:true` asks Windows Update again (slow)"
+],
+"upd.install": [
+null,
+"install the pending updates"
+],
+"evt.read": [
+null,
+"`level`: 0 all, 1 critical, 2 error, 3 warning; at most the last `hours`"
+],
+"evt.channels": [
+null,
+"channel names"
+],
+"app.list": [
+null,
+"installed programs. `can` = may be removed from here, `quiet` = without windows on the PC"
+],
+"app.uninstall": [
+null,
+"remove"
+],
+"hw.devices": [
+null,
+"devices and drivers. `problem` > 0 = a fault code"
+],
+"power.do": [
+"act:shutdown|restart|sleep|hibernate|lock|signout, secs:int, force:bool",
+"planned after `secs` (30 by default), then `power.cancel` still works. Allowed `act` values come from `power.state.acts`"
+],
+"power.cancel": [
+null,
+"call off the plan"
+],
+"power.state": [
+null,
+"`act` null = nothing planned, else `left` seconds"
+],
+"power.log": [
+null,
+"when the PC went on and off. `kind`: on restart off sleep wake lost … `text` is ready to show. `lost` = went off without notice"
+],
+"file.list": [
+null,
+"no `path` = the allowed folders. Paths look like `/name/sub` and never leave them"
+],
+"file.text": [
+null,
+"text of a small file"
+],
+"file.save": [
+null,
+"send `time` from file.text; error `changed` if someone else saved in between"
+],
+"file.mkdir": [
+null,
+"new folder in `path`"
+],
+"file.rename": [
+null,
+"new name"
+],
+"file.delete": [
+null,
+"to the recycle bin where there is one"
+],
+"file.paste": [
+null,
+"copy or move into `to`"
+],
+"alert.get": [
+null,
+"alert switches and channels"
+],
+"alert.set": [
+"any key of alert.get, mailPw",
+"only the keys you send are changed"
+],
+"alert.test": [
+null,
+"sends a test through every channel"
+],
+"alert.list": [
+null,
+"last 100. `level`: info warn bad, `page` = where it leads. Use `t`+`key` as the id"
+],
+"log.audit": [
+null,
+"who did what. `broken` > 0 = the log was altered"
+],
+"log.app": [
+null,
+"RackUp's own log"
+],
+"now.list": [
+"wait:bool, fresh:bool, brief:bool",
+"Now apps on the PC. `can` = this connection may control them, `line` = one line of state, `fields[].hidden` = private, shown only if that PC allows it, `acts` = what fits right now, `ctl` = basic controls, `err` = last error. `wait:true` asks every app first (slow, up to 30 s); without it the known state comes at once and newer state is announced by the `now` event"
+],
+"now.icons": [
+null,
+"96 px PNG as data URLs, one per app id: `{<id>:text}`"
+],
+"now.events": [
+null,
+"history. `kind`: start stop crash act field"
+],
+"now.act": [
+"id:text!, act:text!",
+"needs the **apps** permission. `act` = start open quit restart kill auto.on auto.off or an id from `acts`; quit, restart, kill and acts with `danger` need `confirm:true`. Errors `refused`/`still` = the app did not close; for 2 minutes `ctl.kill` is offered. The answer may hold `undo:{act, label}` and `job`"
+],
+"now.log": [
+"id:text!, max:int",
+"needs apps; error `private` when the PC keeps logs to itself"
+],
+"now.report": [
+"id:text!",
+"needs apps. ZIP (base64) with names, addresses and tokens masked"
+],
+"now.set": [
+"watch:[id], priv:bool, add:folder, drop:id",
+"`priv`, `add`, `drop` only at the PC"
+],
+"now.check": [
+"",
+"job: asks NowDock for new versions. Then `now.checked`"
+],
+"now.checked": [
+"job:text!",
+"puts the job's result into the list"
+],
+"now.update": [
+"id:text!",
+"job through NowDock, needs apps + confirm"
+],
+"now.install": [
+"id:text!",
+"job through NowDock, needs apps + confirm"
+],
+"now.remove": [
+"id:text!",
+"job through NowDock, needs apps + confirm"
+],
+"now.fleet": [
+null,
+"this PC (`pc:\"\"`) and the PCs linked to it"
+],
+"now.far": [
+"pc:text!, id:text!, act:text!",
+"act on a linked PC through this one. Needs admin + apps"
+],
+"host.state": [
+null,
+"the RackUp on that PC. View and operate get the first part only; `config`, `urls`, `modules` and so on are for admin"
+],
+"host.set": [
+"any key of host.state.config",
+"only the keys you send. Connection and sign-in keys only at the PC (error `local_only`)"
+],
+"host.module": [
+null,
+"feature off (admin) or on again (only at the PC)"
+],
+"host.ui": [
+"set:{}",
+"this device's own small settings, kept on the PC (max 8 KB). Without `set` just reads"
+],
+"pair.list": [
+null,
+"waiting requests"
+],
+"pair.allow": [
+"id:text!, role, trust:once|multi|always, uses:int, days:int, term:bool, files:bool, apps:bool, auto:bool",
+"answers with the PIN for that request"
+],
+"pair.deny": [
+null,
+"refuse for 10 minutes"
+],
+"pin.new": [
+"role, trust:once|multi|always, uses:int, days:int, term:bool, files:bool, apps:bool, auto:bool, minutes:int, reuse:bool",
+"PIN made in advance. `link` = text for the QR code"
+],
+"pin.get": [
+null,
+"the PIN on screen"
+],
+"pin.drop": [
+null,
+"throw it away"
+],
+"host.ticket": [
+null,
+"one-time ticket for the app on the PC"
+],
+"host.qr": [
+null,
+"QR rows for a text"
+],
+"host.proof": [
+null,
+"does nothing, only asks for the password again"
+],
+"dev.list": [
+null,
+"remembered devices, sessions, blocked addresses. `me` = you"
+],
+"dev.set": [
+null,
+"`term`/`apps`/`auto` can only be given at the PC. Ends the device's sessions"
+],
+"dev.del": [
+null,
+"forget a device"
+],
+"ses.end": [
+null,
+"end a session"
+],
+"host.kick": [
+null,
+"end all sessions; `forget` devices too; `close` remote access too"
+],
+"lock.clear": [
+null,
+"forget wrong tries"
+],
+"acc.list": [
+null,
+"password accounts"
+],
+"acc.set": [
+null,
+"new or changed account"
+],
+"acc.del": [
+null,
+"delete"
+],
+"acc.totp": [
+null,
+"without `seed` returns a new one, then send it back with a `code` to switch on"
+],
+"cert.new": [
+null,
+"new certificate: every paired device must check the new fingerprint"
+],
+"cert.set": [
+null,
+"own certificate"
+],
+"p2p.code": [
+null,
+"connection code"
+],
+"p2p.open": [
+null,
+"open a tunnel to another PC"
+],
+"cfg.export": [
+null,
+"settings without secrets"
+],
+"cfg.import": [
+null,
+"settings from a file"
+],
+"host.elevate": [
+null,
+"admin rights on (UAC on the PC)"
+],
+"host.unelevate": [
+null,
+"admin rights off"
+],
+"host.ending": [
+null,
+"told by the app when Windows ends"
+],
+"host.firewall": [
+null,
+"rule for RackUp's own ports"
+],
+"host.service": [
+null,
+"Windows service on or off"
+],
+"svc.install": [
+null,
+"helper only"
+],
+"svc.remove": [
+"data:bool",
+"helper only"
+],
+"peer.list": [
+null,
+"other PCs known to this one. `state`: on off sleep restarting stopping app nonet cert new. `sure:false` = off or unreachable, cannot tell. Addresses and fingerprints only for admin"
+],
+"peer.look": [
+null,
+"look at an address before adding it"
+],
+"peer.set": [
+"id, name, addr, fp, code, mac, group, pin, tellOff:bool, tellOn:bool, tellRestart:bool",
+"add or change"
+],
+"peer.del": [
+null,
+"remove"
+],
+"peer.link": [
+null,
+"link for Now apps and scenes with a PIN made on that PC"
+],
+"peer.unlink": [
+null,
+"unlink"
+],
+"peer.wake": [
+null,
+"wake on LAN from this PC"
+],
+"peer.check": [
+null,
+"look again now"
+],
+"peer.open": [
+null,
+"address for the app's window"
+],
+"mem.one": [
+"pid:int!, start:int, act:trim|low|normal",
+"one process: take idle memory back, or give way first / normal when memory is short. `ok:false` = Windows refused"
+],
+"mem.auto": [
+null,
+"automatic clean-up. `state`: off, on, ask (MemUp is installed too, `who` not chosen), memnow (MemUp does it), both (resting because MemUp's preset is on); `why` = text to show. `ram`/`commit` = minutes until full, -1 not growing, -2 not known yet. `can` = may change it. `tunes` = reversible Windows settings"
+],
+"mem.history": [
+null,
+"what was freed, newest first. `by` = a name, or auto:<preset>, idle, full"
+],
+"mem.leaks": [
+null,
+"programs whose memory only grows. Watching starts with the first call and goes on for 30 s after the last one, so ask every 10 s; it takes 5 minutes to tell (`mins`)"
+],
+"mem.set": [
+"preset:off|optimal|efficient|extreme|custom, who:rackup|memnow, pct:int, mins:int, what:[text], skip:[exe], limits:[{exe, mode:soft|hard|low, mb}], full:bool, idle:bool, guard:bool, min:bool, forecast:bool, paging:bool, leak:bool",
+"needs the **auto** permission. Only the keys you send. `limits` and `skip` are whole lists"
+],
+"mem.tune": [
+"id:kernelram|edgeboost|bgapps, on:bool",
+"needs **auto**. Reversible Windows setting; the old value is kept and put back"
+],
+"mem.reg": [
+"",
+"helper only"
+],
+"auto.list": [
+null,
+"scenes and rules. `can` = may make them, `run` = may run scenes. `last` of a scene: `end:0` = still running, `steps[].state` = wait run ok same bad skip, `undo` > 0 = can be undone. `rest` of a rule = paused until"
+],
+"auto.choices": [
+"",
+"needs **auto**. Everything the editor offers: PCs, their apps with `acts:[{id, label, danger, undo}]` and `fields:[{id, label, as, opts:[{v, label}]}]`"
+],
+"auto.log": [
+null,
+"what ran, newest first. `kind`: scene undo rule rest"
+],
+"scene.set": [
+"id, name, pin:bool, stop:bool, steps:[{do:app, pc:text, app:id, act:id} | {do:prog, name:text (file name), act:end|suspend|resume|eco.on|eco.off|priority|cpu, level, pct} | {do:mem, level} | {do:svc, name, act:start|restart} | {do:wake, pc} | {do:wait, secs} | {do:notify, text}]",
+"needs **auto** (and **apps** for app steps, **progs** for program steps), `confirm:true`. Without `id` a new one"
+],
+"scene.del": [
+null,
+"needs **auto**"
+],
+"scene.run": [
+"id:text!, wait:bool",
+"needs **apps**, `confirm:true` if a step has `danger`. Answers at once; follow the `auto` event, or `wait:true`"
+],
+"scene.undo": [
+"id:text!, wait:bool",
+"takes back what the last run changed"
+],
+"rule.set": [
+"id, name, on:bool, when:{on, …}, tries:1…5, max:per hour, steps:[{do:app, pc:text, app:id, act:id} | {do:prog, name:text (file name), act:end|suspend|resume|eco.on|eco.off|priority|cpu, level, pct} | {do:mem, level} | {do:svc, name, act:start|restart} | {do:wake, pc} | {do:wait, secs} | {do:notify, text} | {do:scene, id}]",
+"needs **auto**, `confirm:true`. `when.on`: app.stop {app, crash}, app.start {app}, app.field {app, field, is:eq|up|above|change, value}, proc.stop / proc.start {name}, prog.cpu {name, pct, mins}, prog.mem {name, mb, mins} (all processes with that file name together), svc.stop {name}, disk {vol, pct}, cpu / mem {pct, mins}, peer {pc, state:off|on|restart|sleep|app}, pc {state:any|on|restart|lost}, time {at:HH:mm, days:[0=Sunday…6]}"
+],
+"rule.del": [
+null,
+"needs **auto**"
+],
+"rule.on": [
+"id:text!, on:bool",
+"on needs **auto** + `confirm:true`; off needs only admin"
+],
+"rule.test": [
+"id:text!, wait:bool",
+"needs **auto**. Really runs the steps once"
+],
+"proc.cpu": [
+"",
+"internal (admin helper only). Use `prog.act` with `act:cpu`"
+],
+"prog.list": [
+null,
+"processes grouped by program (same file). `kind`: app (has a window) bg win. `why` = protected, offer no actions. `conns` = open TCP connections to other machines (bytes per program are not available without admin rights). `paused` = number of suspended processes, `limit` = CPU limit now, `rule` = standing setting, `ram` = standing memory limit. `can` / `always` = what this connection may do. `undo` newest first. `pcs` (only for those who may use `prog.far`) = linked PCs. Ask every 2 s while it is on screen"
+],
+"prog.detail": [
+null,
+"one program with its processes (`priority`, `cores`/`all` as hex masks, `eco`) and its sign-in entries (`startup`: switch with `startup.set`). `path` only for operate and above"
+],
+"prog.icons": [
+"ids:[text] (at most 80)",
+"`{id: data:image/png;base64,…}`, 48 px, empty text = no icon. Keep them: they do not change"
+],
+"prog.act": [
+"id, act:end|close|suspend|resume|eco.on|eco.off|priority|cores|cpu|mem, level, mask:hex, pct:0…99, mb, pid:int, start:int",
+"needs **progs**; `end` and `close` need `confirm:true`. All processes of the program, or one with `pid` + `start`. `pct` is the share of the whole PC for the program together, `mb` is per process, 0 removes. Answer `undo` = id for `prog.undo` (none for end and close). `why` = why some failed"
+],
+"prog.undo": [
+null,
+"needs **progs**. Puts back the values read before the change; processes that ended are skipped (`gone`)"
+],
+"prog.set": [
+"exe:text (file name), priority, eco:bool, cores:hex, cpu:1…99, block:bool, clear:bool",
+"standing setting, applied each time a program with that file name starts. Needs admin, **progs** and **auto**; `block:true` (ended as soon as it starts) needs `confirm:true`. Only the fields sent change, `clear:true` removes all and puts running ones back"
+],
+"prog.watch": [
+"exe:text (file name), up:bool, down:bool, cpu:percent, mem:MB, mins, off:bool",
+"watch list entry: alerts when it closes, starts, or stays above a mark. Same permission as `prog.set`"
+],
+"prog.keep": [
+"on:bool, clear:bool",
+"record use per program (off at first, 30 days, on that PC only)"
+],
+"prog.log": [
+null,
+"what happened to watched and blocked programs. `kind`: up down cpu mem blocked"
+],
+"prog.usage": [
+null,
+"use per program over the last days: `cpu` seconds, `io` bytes, `mins` running, `mem` peak"
+],
+"prog.far": [
+"pc:id, do:list|detail|icons|act|undo|set|watch|keep|log|usage|startup, args:{}",
+"the same on a linked PC, through this one. Needs admin + **progs** here; there the permission given when linking counts. Put `confirm:true` beside `do` for end, close and block"
+]
+}

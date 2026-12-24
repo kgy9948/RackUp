@@ -1,0 +1,25 @@
+{
+  "id": "QSetNow",
+  "name": "QuickSup",
+  "exe": "QuickSup.exe",
+  "was": "QSetNow",
+  "color": "#0B7470",
+  "ko": "새 PC 준비",
+  "en": "Sets up a new PC",
+  "run": "QuickSup",
+  "admin": true,
+  "log": ["%APPDATA%\\NAMU.LABS\\QuickSup\\log.txt", "%APPDATA%\\NAMU.LABS\\QSetNow\\log.txt"],
+  "status": [
+    {"id": "su", "args": ["startup", "--json"], "every": 120}
+  ],
+  "fields": [
+    {"id": "on", "ko": "시작할 때 켜지는 앱", "en": "Apps that start with Windows", "from": "su[enabled=true]", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "all", "ko": "시작 항목 모두", "en": "All startup items", "from": "su", "as": "count", "unit": {"ko": "개", "en": ""}}
+  ],
+  "line": [
+    {"if": "su._n>0", "ko": "시작 앱 {su[enabled=true]:count}개 켜짐", "en": "Startup apps on: {su[enabled=true]:count}"}
+  ],
+  "actions": [
+    {"id": "updates", "ko": "Windows 업데이트 찾기", "en": "Look for Windows updates", "args": ["updates", "--json"], "job": true, "ms": 600000, "result": [{"if": "updates._n>0", "ko": "설치할 업데이트 {updates:count}개", "en": "Updates to install: {updates:count}"}, {"ko": "모두 최신입니다.", "en": "Everything is up to date."}], "hint": {"ko": "찾기만 합니다. 몇 분 걸릴 수 있습니다.", "en": "Only looks. May take a few minutes."}}
+  ]
+}

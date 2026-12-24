@@ -1,0 +1,11 @@
+{
+  "id": "HarborNow",
+  "name": "JustHarbor",
+  "exe": "JustHarbor.exe",
+  "was": "HarborNow",
+  "color": "#C74B0A",
+  "ko": "등대 게임",
+  "en": "Lighthouse game",
+  "run": "JustHarbor",
+  "log": ["%APPDATA%\\NAMU.LABS\\JustHarbor\\log.txt", "%APPDATA%\\NAMU.LABS\\HarborNow\\log.txt"]
+}

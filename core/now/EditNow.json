@@ -1,0 +1,11 @@
+{
+  "id": "EditNow",
+  "name": "CutSmith",
+  "exe": "CutSmith.exe",
+  "was": "EditNow",
+  "color": "#B62779",
+  "ko": "영상 편집",
+  "en": "Video editor",
+  "run": "CutSmith",
+  "log": ["%APPDATA%\\NAMU.LABS\\CutSmith\\log.txt", "%APPDATA%\\NAMU.LABS\\EditNow\\log.txt"]
+}

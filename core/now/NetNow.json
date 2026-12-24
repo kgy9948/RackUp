@@ -1,0 +1,26 @@
+{
+  "id": "NetNow",
+  "name": "FireGuard",
+  "exe": "FireGuard.exe",
+  "was": "NetNow",
+  "color": "#3647C9",
+  "ko": "방화벽과 포트 관리",
+  "en": "Firewall and ports",
+  "run": "FireGuard",
+  "log": ["%APPDATA%\\NAMU.LABS\\FireGuard\\log.txt", "%APPDATA%\\NAMU.LABS\\NetNow\\log.txt"],
+  "status": [
+    {"id": "fw", "args": ["status", "--json"], "every": 30},
+    {"id": "mine", "args": ["rules", "--mine", "--json"], "every": 60}
+  ],
+  "fields": [
+    {"id": "fw", "ko": "Windows 방화벽", "en": "Windows Firewall", "from": "fw[current=true&enabled=false]._n=0", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼진 곳 있음", "en": "Off on this network"}, "event": true},
+    {"id": "mine", "ko": "FireGuard 규칙", "en": "FireGuard rules", "from": "mine", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "blk", "ko": "차단", "en": "Blocked", "from": "mine[action=block&enabled=true]", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "list", "ko": "차단 목록", "en": "Blocked list", "from": "mine[action=block&enabled=true]", "as": "list", "key": "name", "priv": true}
+  ],
+  "line": [
+    {"if": "fw[current=true&enabled=false]._n>0", "ko": "방화벽이 꺼져 있음", "en": "Firewall is off"},
+    {"if": "fw._n>0", "ko": "방화벽 켜짐 · 차단 {mine[action=block&enabled=true]:count}개", "en": "Firewall on, blocked: {mine[action=block&enabled=true]:count}"}
+  ],
+  "actions": []
+}

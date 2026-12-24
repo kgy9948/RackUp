@@ -1,0 +1,30 @@
+{
+  "id": "MemNow",
+  "name": "MemUp",
+  "exe": "MemUp.exe",
+  "was": "MemNow",
+  "color": "#0B7470",
+  "ko": "메모리 보기 · 정리 · 경고",
+  "en": "Memory details, clean-up and warnings",
+  "run": "MemUp",
+  "admin": true,
+  "log": ["%APPDATA%\\NAMU.LABS\\MemUp\\log.txt", "%APPDATA%\\NAMU.LABS\\MemNow\\log.txt"],
+  "status": [
+    {"id": "mem", "args": ["status", "--json"], "every": 5},
+    {"id": "alert", "args": ["alert", "status"], "every": 60, "text": {"pct": "(\\d+)\\s*%"}}
+  ],
+  "fields": [
+    {"id": "load", "ko": "메모리 사용", "en": "Memory used", "from": "mem.load", "as": "pct"},
+    {"id": "free", "ko": "남은 메모리", "en": "Available", "from": "mem.available", "as": "size"},
+    {"id": "comp", "ko": "압축된 메모리", "en": "Compressed", "from": "mem.compressed", "as": "size"},
+    {"id": "alert", "ko": "메모리 경고", "en": "Memory warning", "from": "alert._code=0", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}},
+    {"id": "at", "ko": "경고 기준", "en": "Warns at", "from": "alert.pct", "as": "text", "unit": {"ko": "%", "en": "%"}}
+  ],
+  "line": [
+    {"if": "mem.load>0", "ko": "메모리 {mem.load}% 사용", "en": "Memory {mem.load}% used"}
+  ],
+  "actions": [
+    {"id": "alert.on", "ko": "메모리 경고 켜기", "en": "Turn memory warning on", "args": ["alert", "on"], "if": "alert._code!=0", "undo": "alert.off"},
+    {"id": "alert.off", "ko": "메모리 경고 끄기", "en": "Turn memory warning off", "args": ["alert", "off"], "if": "alert._code=0", "undo": "alert.on", "ok": [0, 1]}
+  ]
+}

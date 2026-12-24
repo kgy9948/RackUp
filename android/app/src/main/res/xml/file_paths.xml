@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 열기 · 공유할 파일은 cacheDir/share 에 만들어 넘긴다 -->
+<paths>
+    <cache-path name="share" path="share/" />
+    <cache-path name="update" path="update/" />
+</paths>

@@ -1,0 +1,32 @@
+{
+  "id": "GOptiNow",
+  "name": "GameSup",
+  "exe": "GameSup.exe",
+  "was": "GOptiNow",
+  "color": "#147A52",
+  "ko": "게임을 위한 Windows 설정",
+  "en": "Windows settings for games",
+  "run": "GameSup",
+  "admin": true,
+  "log": ["%APPDATA%\\NAMU.LABS\\GameSup\\log.txt", "%APPDATA%\\NAMU.LABS\\GOptiNow\\log.txt"],
+  "status": [
+    {"id": "st", "args": ["status", "--json"], "every": 30},
+    {"id": "alert", "args": ["alert", "status"], "every": 60}
+  ],
+  "fields": [
+    {"id": "rec", "ko": "권장 설정", "en": "Recommended settings", "from": "st", "as": "parts", "parts": [{"if": "recommended>0", "ko": "{recommended}개 중 {recommendedOn}개 적용", "en": "{recommendedOn} of {recommended} applied"}]},
+    {"id": "bk", "ko": "되돌릴 수 있는 항목", "en": "Can be undone", "from": "st.backups", "as": "num", "unit": {"ko": "개", "en": ""}},
+    {"id": "plan", "ko": "전원 방식", "en": "Power plan", "from": "st.powerPlan", "as": "text"},
+    {"id": "prof", "ko": "게임 프로필", "en": "Game profiles", "from": "st.profiles", "as": "num", "unit": {"ko": "개", "en": ""}},
+    {"id": "alert", "ko": "메모리 경고", "en": "Memory warning", "from": "alert._code=0", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}}
+  ],
+  "line": [
+    {"if": "st.recommended>0", "ko": "권장 설정 {st.recommendedOn}/{st.recommended}", "en": "Recommended {st.recommendedOn}/{st.recommended}"}
+  ],
+  "actions": [
+    {"id": "apply", "ko": "게임 설정 적용", "en": "Apply game settings", "args": ["apply", "--recommended", "--json", "-y"], "danger": 1, "undo": "revert", "ms": 60000, "ask": {"ko": "권장 항목만 바꾸고 원래 값은 남겨 둡니다. 관리자 권한이 필요한 항목은 건너뜁니다.", "en": "Changes only the recommended items and keeps the old values. Items that need admin rights are skipped."}},
+    {"id": "revert", "ko": "원래 설정으로", "en": "Restore settings", "args": ["revert", "--all", "--json", "-y"], "danger": 1, "ms": 60000, "if": "st.backups>0", "undo": "apply", "ask": {"ko": "GameSup 이 바꾼 값을 모두 되돌립니다.", "en": "Restores every value GameSup changed."}},
+    {"id": "alert.on", "ko": "메모리 경고 켜기", "en": "Turn memory warning on", "args": ["alert", "on"], "if": "alert._code!=0", "undo": "alert.off"},
+    {"id": "alert.off", "ko": "메모리 경고 끄기", "en": "Turn memory warning off", "args": ["alert", "off"], "if": "alert._code=0", "undo": "alert.on", "ok": [0, 1]}
+  ]
+}

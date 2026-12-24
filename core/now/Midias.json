@@ -1,0 +1,37 @@
+{
+  "id": "Midias",
+  "name": "Midias",
+  "exe": "Midias.exe",
+  "color": "#D1364A",
+  "ko": "모든 기기의 음악 보기와 조작",
+  "en": "Music on all your devices",
+  "tray": "--tray",
+  "run": "Midias",
+  "log": ["%APPDATA%\\NAMU.LABS\\Midias\\log.txt"],
+  "quit": ["quit", "--json"],
+  "status": [
+    {"id": "st", "args": ["status", "--json"], "need": "run", "every": 5}
+  ],
+  "fields": [
+    {"id": "play", "ko": "재생", "en": "Playback", "from": "st.devices[me=true][0].state.plays[play=true]._n>0", "as": "bool", "on": {"ko": "재생 중", "en": "Playing"}, "off": {"ko": "멈춤", "en": "Paused"}, "event": true},
+    {"id": "title", "ko": "곡", "en": "Track", "from": "st.devices[me=true][0].state.plays[0].tr.title", "as": "text", "priv": true},
+    {"id": "artist", "ko": "가수", "en": "Artist", "from": "st.devices[me=true][0].state.plays[0].tr.artist", "as": "text", "priv": true},
+    {"id": "app", "ko": "재생하는 앱", "en": "Player", "from": "st.devices[me=true][0].state.plays[0].name", "as": "text", "priv": true},
+    {"id": "vol", "ko": "볼륨", "en": "Volume", "from": "st.devices[me=true][0].state.vol", "as": "pct"},
+    {"id": "dev", "ko": "켜진 기기", "en": "Devices online", "from": "st.devices[online=true]", "as": "count", "unit": {"ko": "대", "en": ""}}
+  ],
+  "line": [
+    {"if": "st.devices[me=true][0].state.plays[play=true]._n>0", "ko": "음악 재생 중", "en": "Playing music"},
+    {"if": "st.devices[me=true][0].state.plays._n>0", "ko": "잠시 멈춤", "en": "Paused"},
+    {"if": "st.ok=true", "ko": "재생 중인 음악 없음", "en": "Nothing playing"}
+  ],
+  "actions": [
+    {"id": "prev", "ko": "이전 곡", "en": "Previous", "args": ["prev", "--json"], "need": "run"},
+    {"id": "toggle", "ko": "재생 / 멈춤", "en": "Play / pause", "args": ["toggle", "--json"], "need": "run", "undo": "toggle"},
+    {"id": "next", "ko": "다음 곡", "en": "Next", "args": ["next", "--json"], "need": "run"},
+    {"id": "down", "ko": "소리 작게", "en": "Volume down", "args": ["volume", "-5", "--json"], "need": "run", "undo": "up"},
+    {"id": "up", "ko": "소리 크게", "en": "Volume up", "args": ["volume", "+5", "--json"], "need": "run", "undo": "down"},
+    {"id": "mute", "ko": "음소거", "en": "Mute", "args": ["mute", "--json"], "need": "run", "if": "st.devices[me=true][0].state.mute!=true", "undo": "unmute"},
+    {"id": "unmute", "ko": "음소거 풀기", "en": "Unmute", "args": ["unmute", "--json"], "need": "run", "if": "st.devices[me=true][0].state.mute=true", "undo": "mute"}
+  ]
+}

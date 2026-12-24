@@ -1,0 +1,12 @@
+{
+  "id": "LauncherNow",
+  "name": "NowDock",
+  "exe": "NowDock.exe",
+  "was": "LauncherNow",
+  "color": "#147A52",
+  "ko": "Now 앱 설치 · 업데이트",
+  "en": "Installs and updates Now apps",
+  "run": "NowDock",
+  "log": ["%APPDATA%\\NAMU.LABS\\NowDock\\log.txt", "%APPDATA%\\NAMU.LABS\\LauncherNow\\log.txt"],
+  "launcher": true
+}

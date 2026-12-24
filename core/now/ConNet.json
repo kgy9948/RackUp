@@ -1,0 +1,31 @@
+{
+  "id": "ConNet",
+  "name": "ConNet",
+  "exe": "ConNet.exe",
+  "color": "#1F5BD8",
+  "ko": "웹 브라우저",
+  "en": "Web browser",
+  "run": "ConNet",
+  "log": ["%APPDATA%\\NAMU.LABS\\ConNet\\log.txt"],
+  "quit": ["quit", "--json"],
+  "status": [
+    {"id": "st", "args": ["status", "--json"], "need": "run", "every": 10}
+  ],
+  "fields": [
+    {"id": "tabs", "ko": "탭", "en": "Tabs", "from": "st.tabs", "as": "num", "unit": {"ko": "개", "en": ""}},
+    {"id": "live", "ko": "켜진 탭", "en": "Active tabs", "from": "st.live", "as": "num", "unit": {"ko": "개", "en": ""}},
+    {"id": "sleep", "ko": "재운 탭", "en": "Sleeping tabs", "from": "st.asleep", "as": "num", "unit": {"ko": "개", "en": ""}},
+    {"id": "mem", "ko": "메모리", "en": "Memory", "from": "st.memoryMB", "as": "mb"},
+    {"id": "blk", "ko": "막은 광고 · 추적", "en": "Ads and trackers blocked", "from": "st.blocked", "as": "num"},
+    {"id": "game", "ko": "게임 모드", "en": "Game mode", "from": "st.gameMode", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}}
+  ],
+  "line": [
+    {"if": "st.tabs>0", "ko": "탭 {st.tabs}개 · {st.memoryMB:mb}", "en": "Tabs: {st.tabs}, {st.memoryMB:mb}"}
+  ],
+  "actions": [
+    {"id": "free", "ko": "안 보는 탭 내리기", "en": "Unload unused tabs", "args": ["free", "--json"], "need": "run"},
+    {"id": "game.on", "ko": "게임 모드 켜기", "en": "Turn game mode on", "args": ["game", "on", "--json"], "need": "run", "if": "st.gameMode!=true", "undo": "game.auto"},
+    {"id": "game.auto", "ko": "게임 모드 자동", "en": "Game mode automatic", "args": ["game", "auto", "--json"], "need": "run", "if": "st.gameMode=true", "undo": "game.on"},
+    {"id": "lists", "ko": "차단 목록 새로 받기", "en": "Update block lists", "args": ["lists", "--json"], "need": "run", "job": true, "ms": 150000, "result": [{"if": "rules>0", "ko": "규칙 {rules}개", "en": "Rules: {rules}"}]}
+  ]
+}

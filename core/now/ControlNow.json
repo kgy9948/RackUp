@@ -1,0 +1,23 @@
+{
+  "id": "ControlNow",
+  "name": "GripOn",
+  "exe": "GripOn.exe",
+  "was": "ControlNow",
+  "color": "#5146C4",
+  "ko": "게임패드로 PC 조작",
+  "en": "Controls the PC with a gamepad",
+  "tray": "--tray",
+  "run": "GripOn",
+  "log": ["%APPDATA%\\NAMU.LABS\\GripOn\\log.txt", "%APPDATA%\\NAMU.LABS\\ControlNow\\log.txt"],
+  "status": [
+    {"id": "pad", "args": ["status"], "every": 10, "text": {"n": "count:^[^:\\r\\n]*\\d: *(연결됨|connected)"}}
+  ],
+  "fields": [
+    {"id": "n", "ko": "연결한 컨트롤러", "en": "Controllers connected", "from": "pad.n", "as": "num", "unit": {"ko": "개", "en": ""}, "event": true}
+  ],
+  "line": [
+    {"if": "pad.n>0", "ko": "컨트롤러 {pad.n}개", "en": "Controllers: {pad.n}"},
+    {"if": "pad.n=0", "ko": "컨트롤러 없음", "en": "No controller"}
+  ],
+  "actions": []
+}

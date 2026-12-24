@@ -1,0 +1,11 @@
+{
+  "id": "NoVRC",
+  "name": "NoVRC",
+  "exe": "NoVRC.exe",
+  "color": "#0B7470",
+  "ko": "VRChat 막기",
+  "en": "Blocks VRChat",
+  "tray": "--tray",
+  "run": "NoVRC",
+  "log": ["%APPDATA%\\NAMU.LABS\\NoVRC\\log.txt"]
+}

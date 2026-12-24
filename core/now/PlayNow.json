@@ -1,0 +1,23 @@
+{
+  "id": "PlayNow",
+  "name": "CouchOn",
+  "exe": "CouchOn.exe",
+  "was": "PlayNow",
+  "color": "#B62779",
+  "ko": "게임패드용 홈 화면",
+  "en": "Home screen for gamepads",
+  "tray": "--tray",
+  "run": "CouchOn",
+  "log": ["%APPDATA%\\NAMU.LABS\\CouchOn\\log.txt", "%APPDATA%\\NAMU.LABS\\PlayNow\\log.txt"],
+  "quit": ["quit"],
+  "status": [
+    {"id": "st", "args": ["status"], "every": 20, "need": "run", "text": {"pads": "^[^:\\r\\n]*: *(\\d+)"}}
+  ],
+  "fields": [
+    {"id": "pads", "ko": "컨트롤러", "en": "Controllers", "from": "st.pads", "as": "text", "unit": {"ko": "개", "en": ""}}
+  ],
+  "line": [],
+  "actions": [
+    {"id": "cut", "ko": "스트리밍 끊기", "en": "End the stream", "args": ["disconnect"], "need": "run", "danger": 1, "ask": {"ko": "이 PC 화면을 보고 있는 기기의 연결을 끊습니다.", "en": "Disconnects the device that is watching this PC."}}
+  ]
+}

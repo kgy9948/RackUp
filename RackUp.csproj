@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    RackUp.exe : Windows 앱 (.NET Framework 4.8, 창 · 알림 영역 · 다른 PC 목록). 화면은 호스트의 웹 페이지를 앱 안(WebView2)에서 보여 줌.
+    rackup-core.exe : core/ 의 호스트 + 명령줄 (NativeAOT). 먼저 core 를 publish 해 두어야 함 (core/out/win/rackup.exe)
+    RackUp.com : RackUp.exe 의 콘솔판 사본 (PE 표시만 다름). 터미널에서 rackup 이라고 치면 이것이 불리고 rackup-core.exe 에 넘김. 설치 프로그램도 같은 것을 만듦
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>RackUp</AssemblyName>
+    <RootNamespace>RackUpApp</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <Version>0.9.5</Version>
+    <Product>RackUp</Product>
+    <Company>NAMU.LABS</Company>
+    <AssemblyTitle>RackUp</AssemblyTitle>
+    <Description>Looks after your PC like a server</Description>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.Numerics" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Management" />
+    <Reference Include="Microsoft.VisualBasic" />
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="src\**\*.cs" />
+    <EmbeddedResource Include="src\i18n_en.tsv" LogicalName="i18n_en.tsv" />
+    <EmbeddedResource Include="src\Kit\kit.i18n_en.tsv" LogicalName="kit.i18n_en.tsv" />
+    <None Include="core\out\win\rackup.exe" Link="rackup-core.exe" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="core\web\vendor\xterm-LICENSE.txt" Link="licenses\xterm.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="licenses\*.txt" Link="licenses\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <UsingTask TaskName="ConsoleCopy" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup><From ParameterType="System.String" Required="true" /><To ParameterType="System.String" Required="true" /></ParameterGroup>
+    <Task><Code Type="Fragment" Language="cs">var b = System.IO.File.ReadAllBytes(From); int pe = System.BitConverter.ToInt32(b, 0x3C); b[pe + 24 + 68] = 3; System.IO.File.WriteAllBytes(To, b);</Code></Task>
+  </UsingTask>
+  <Target Name="MakeCom" AfterTargets="Build"><ConsoleCopy From="$(OutDir)RackUp.exe" To="$(OutDir)RackUp.com" /></Target>
+  <!-- 이 앱은 WinForms 용 WebView2 만 씀 -->
+  <Target Name="TrimWebView" AfterTargets="Build"><Delete Files="$(OutDir)Microsoft.Web.WebView2.Wpf.dll;$(OutDir)Microsoft.Web.WebView2.Core.xml;$(OutDir)Microsoft.Web.WebView2.WinForms.xml;$(OutDir)Microsoft.Web.WebView2.Wpf.xml" /><RemoveDir Directories="$(OutDir)runtimes\win-x86;$(OutDir)runtimes\win-arm64" /></Target>
+</Project>

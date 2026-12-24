@@ -1,0 +1,30 @@
+{
+  "id": "AlarmNow",
+  "name": "WakeMesh",
+  "exe": "WakeMesh.exe",
+  "was": "AlarmNow",
+  "color": "#8A35BF",
+  "ko": "알람과 타이머",
+  "en": "Alarms and timers",
+  "tray": "--tray",
+  "run": "WakeMesh",
+  "log": ["%APPDATA%\\NAMU.LABS\\WakeMesh\\log.txt", "%APPDATA%\\NAMU.LABS\\AlarmNow\\log.txt"],
+  "status": [
+    {"id": "next", "args": ["next"], "every": 30, "text": {"at": "^(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d)", "label": "^\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d *(.*)$"}},
+    {"id": "all", "args": ["list"], "every": 60, "text": {"on": "count:^\\S+ +●", "n": "count:^\\S+ +[●○]"}}
+  ],
+  "fields": [
+    {"id": "at", "ko": "다음 알람", "en": "Next alarm", "from": "next.at", "as": "time"},
+    {"id": "label", "ko": "알람 이름", "en": "Alarm name", "from": "next.label", "as": "text", "priv": true},
+    {"id": "on", "ko": "켜 둔 알람", "en": "Alarms on", "from": "all", "as": "parts", "parts": [{"if": "n>0", "ko": "{n}개 중 {on}개", "en": "{on} of {n}"}, {"ko": "없음", "en": "None"}]}
+  ],
+  "line": [
+    {"if": "next.at", "ko": "다음 알람 {next.at:time}", "en": "Next alarm {next.at:time}"},
+    {"if": "next._code=0", "ko": "예정된 알람 없음", "en": "No alarm set"}
+  ],
+  "actions": [
+    {"id": "in10", "ko": "10분 타이머", "en": "10 minute timer", "args": ["in", "10"]},
+    {"id": "in30", "ko": "30분 타이머", "en": "30 minute timer", "args": ["in", "30"]},
+    {"id": "skip", "ko": "다음 알람 건너뛰기", "en": "Skip the next alarm", "args": ["skip"], "danger": 1, "if": "next.at", "ask": {"ko": "바로 다음 한 번만 울리지 않습니다. 되돌리기는 WakeMesh 에서 할 수 있습니다.", "en": "Only the very next one stays silent. It can be undone in WakeMesh."}}
+  ]
+}

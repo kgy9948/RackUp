@@ -1,0 +1,11 @@
+{
+  "id": "PinbNow",
+  "name": "JustPin",
+  "exe": "JustPin.exe",
+  "was": "PinbNow",
+  "color": "#BE3B1F",
+  "ko": "핀볼 게임",
+  "en": "Pinball game",
+  "run": "JustPin",
+  "log": ["%APPDATA%\\NAMU.LABS\\JustPin\\log.txt", "%APPDATA%\\NAMU.LABS\\PinbNow\\log.txt"]
+}

@@ -1,0 +1,11 @@
+{
+  "id": "RhythmNow",
+  "name": "RhyMiX",
+  "exe": "RhyMiX.exe",
+  "was": "RhythmNow",
+  "color": "#BE3B1F",
+  "ko": "리듬 게임",
+  "en": "Rhythm game",
+  "run": "RhyMiX",
+  "log": ["%APPDATA%\\NAMU.LABS\\RhyMiX\\log.txt", "%APPDATA%\\NAMU.LABS\\RhythmNow\\log.txt"]
+}

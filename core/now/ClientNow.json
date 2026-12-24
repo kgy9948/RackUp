@@ -1,0 +1,11 @@
+{
+  "id": "ClientNow",
+  "name": "ClientNow",
+  "exe": "ClientNow.exe",
+  "color": "#1F95E8",
+  "ko": "옛 파일 전송. SNCNow 로 합쳐졌습니다",
+  "en": "Old file transfer, now part of SNCNow",
+  "run": "ClientNow",
+  "log": ["%APPDATA%\\NAMU.LABS\\ClientNow\\log.txt"],
+  "ro": true
+}

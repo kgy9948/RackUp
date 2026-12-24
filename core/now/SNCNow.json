@@ -1,0 +1,42 @@
+{
+  "id": "SNCNow",
+  "name": "SyncPier",
+  "exe": "SyncPier.exe",
+  "was": "SNCNow",
+  "color": "#1F5BD8",
+  "ko": "파일 서버와 파일 전송",
+  "en": "File server and file transfer",
+  "tray": "--tray",
+  "run": "SyncPier",
+  "log": ["%APPDATA%\\NAMU.LABS\\SyncPier\\log.txt", "%APPDATA%\\NAMU.LABS\\SNCNow\\log.txt"],
+  "status": [
+    {"id": "role", "args": ["role", "--json"], "min": "1.1.0", "every": 60},
+    {"id": "server", "args": ["server", "status", "--json"], "every": 10},
+    {"id": "links", "args": ["server", "links", "--json"], "every": 60, "if": "role.role!=client"}
+  ],
+  "fields": [
+    {"id": "role", "ko": "쓰는 기능", "en": "Used as", "from": "role.role", "as": "map", "map": {"client": {"ko": "전송만", "en": "Transfers only"}, "server": {"ko": "서버만", "en": "Server only"}, "both": {"ko": "서버와 전송", "en": "Server and transfers"}}},
+    {"id": "on", "ko": "서버 스위치", "en": "Server switch", "from": "server.on", "as": "bool", "on": {"ko": "켜짐", "en": "On"}, "off": {"ko": "꺼짐", "en": "Off"}},
+    {"id": "up", "ko": "서버", "en": "Server", "from": "server.running", "as": "bool", "on": {"ko": "돌고 있음", "en": "Running"}, "off": {"ko": "멈춤", "en": "Stopped"}, "event": true},
+    {"id": "ports", "ko": "여는 문", "en": "Doors", "from": "server", "as": "parts", "parts": [{"if": "sftp=true", "ko": "SFTP {sftpPort}", "en": "SFTP {sftpPort}"}, {"if": "ftp=true", "ko": "FTP {ftpPort}", "en": "FTP {ftpPort}"}, {"if": "dav=true", "ko": "WebDAV {davPort}", "en": "WebDAV {davPort}"}, {"if": "now=true", "ko": "NOW {nowPort}", "en": "NOW {nowPort}"}]},
+    {"id": "users", "ko": "사용자", "en": "Users", "from": "server.users", "as": "count", "unit": {"ko": "명", "en": ""}},
+    {"id": "names", "ko": "사용자 이름", "en": "User names", "from": "server.users", "as": "list", "priv": true},
+    {"id": "addr", "ko": "주소", "en": "Addresses", "from": "server.addresses", "as": "list", "priv": true},
+    {"id": "lan", "ko": "같은 네트워크에서만", "en": "Local network only", "from": "server.lanOnly", "as": "bool", "on": {"ko": "예", "en": "Yes"}, "off": {"ko": "아니요", "en": "No"}},
+    {"id": "links", "ko": "공유 링크", "en": "Share links", "from": "links", "as": "count", "unit": {"ko": "개", "en": ""}},
+    {"id": "left", "ko": "남은 정리", "en": "Left to finish", "from": "role.pending", "as": "list", "warn": true, "hint": {"ko": "관리자 확인이 필요합니다. 그 PC 에서 SyncPier 를 한 번 여세요.", "en": "Needs admin approval. Open SyncPier once on that PC."}}
+  ],
+  "line": [
+    {"if": "server.running=true", "ko": "서버 켜짐 · 사용자 {server.users:count}명", "en": "Server on, users: {server.users:count}"},
+    {"if": "role.role=client", "ko": "전송만 씀", "en": "Transfers only"},
+    {"if": "server.on=true", "ko": "서버가 아직 안 돎", "en": "Server not running yet"},
+    {"if": "server.on=false", "ko": "서버 꺼짐", "en": "Server off"}
+  ],
+  "actions": [
+    {"id": "server.on", "ko": "서버 켜기", "en": "Turn server on", "args": ["server", "on", "--json"], "if": "role.role!=client&server.on!=true", "undo": "server.off", "hint": {"ko": "SyncPier 가 켜져 있으면 바로, 아니면 다음에 열 때 켜집니다.", "en": "Starts now if SyncPier is open, otherwise when it is next opened."}},
+    {"id": "server.off", "ko": "서버 끄기", "en": "Turn server off", "args": ["server", "off", "--json"], "if": "role.role!=client&server.on=true", "danger": 1, "undo": "server.on", "ask": {"ko": "지금 접속한 기기의 전송이 끊깁니다.", "en": "Transfers of connected devices are cut off."}},
+    {"id": "role.both", "ko": "서버와 전송 모두 쓰기", "en": "Use server and transfers", "args": ["role", "both", "--json", "-y"], "min": "1.1.0", "danger": 1, "if": "role.role!=both", "group": "role", "ask": {"ko": "두 기능을 모두 켭니다.", "en": "Turns both features on."}},
+    {"id": "role.client", "ko": "전송만 쓰기", "en": "Transfers only", "args": ["role", "client", "--json", "-y"], "min": "1.1.0", "danger": 1, "if": "role.role!=client", "group": "role", "ask": {"ko": "서버 기능을 끕니다. 접속한 기기는 끊깁니다.", "en": "Turns the server feature off. Connected devices are cut off."}},
+    {"id": "role.server", "ko": "서버만 쓰기", "en": "Server only", "args": ["role", "server", "--json", "-y"], "min": "1.1.0", "danger": 1, "if": "role.role!=server", "group": "role", "ask": {"ko": "파일 전송 기능을 끕니다.", "en": "Turns the transfer feature off."}}
+  ]
+}
