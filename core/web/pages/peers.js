@@ -1,5 +1,5 @@
 // 다른 PC (켜짐 · 꺼짐 · 깨우기) + 이 PC 가 켜지고 꺼진 기록
-import { t, h, fill, icon, btn, op, busy, sheet, kv, tag, input, row, sec, empty } from '../ui.js';
+import { t, h, fill, icon, btn, op, busy, sheet, kv, tag, input, row, sec, empty, tabs, problem } from '../ui.js';
 import { evline } from './now.js';
 import { me, danger, dialog, field, can, when, ago, dur, toast, ask, near, toggle, select, inApp, tellApp } from '../core.js';
 
@@ -12,8 +12,9 @@ const ST = {
 const KIND = { on: t('켜짐', 'Turned on'), off: t('꺼짐', 'Went off'), restart: t('다시 시작됨', 'Restarted'), sleep: t('절전', 'Went to sleep'), wake: t('깨어남', 'Woke up'), back: t('다시 응답함', 'Answers again'), app: t('RackUp 만 꺼짐', 'RackUp closed'), cert: t('인증서가 바뀜', 'Certificate changed') };
 const st = p => p.p2p && p.state === 'new' ? [t('열 때 확인', 'Checked on opening'), '', t('연결 코드로 등록한 PC 는 열 때만 확인합니다.', 'PCs added by connection code are only checked when opened.')] : (ST[p.state] || ST.new)(p);
 
-export function peers(pg) {
-  const N = near(), O = can('operate'); pg.frame(t('다른 PC', 'Other PCs')); let list = [];
+export function peers(top, sub) { top.frame(t('다른 PC', 'Other PCs')); tabs(top, 'peers', [['list', t('목록', 'List')], ['all', t('여러 PC 한 번에', 'Several at once')]], sub, (k, p) => k === 'all' ? fleet(p) : peerList(p)); }
+function peerList(pg) {
+  const N = near(), O = can('operate'); let list = [];
   const wake = (p, b) => busy(b, async () => { await op('peer.wake', { id: p.id }); toast(t(`${p.name} 에 깨우기 신호를 보냈습니다. 켜지는 데 1분쯤 걸릴 수 있습니다.`, `Wake signal sent to ${p.name}. It may take about a minute.`)); });
   const open = p => inApp ? tellApp({ t: 'peer', id: p.id }) : window.open('https://' + p.addr + '/', '_blank', 'noopener');
   const draw = l => {
@@ -39,6 +40,32 @@ export function peers(pg) {
     const n = input({ value: p.name || '', maxlength: 40 }), g = input({ value: p.group || '', maxlength: 30, placeholder: t('집, 작업실 …', 'Home, studio …') }), m = input({ value: p.mac || '', placeholder: '00:11:22:33:44:55' }), ad = input({ value: p.addr || '' }), same = h('input', { type: 'checkbox', checked: !!p.sure }); const ok = btn(edit ? t('저장', 'Save') : t('추가', 'Add'), e => busy(e.target, async () => { const a = { name: n.value, group: g.value }; if (m.value !== (p.mac || '')) a.mac = m.value; if (edit) { a.id = p.id; if (ad.value !== p.addr) a.addr = ad.value; } else Object.assign(a, { addr: p.addr, fp: p.fp, code: p.code, pin: p.pin }); await op('peer.set', a); d.close(); get(); }), 'primary'); ok.disabled = !edit && !same.checked; same.addEventListener('change', () => ok.disabled = !same.checked);
     const d = dialog(edit ? p.name : t('이 PC 가 맞습니까?', 'Is this the right PC?'), h('div', !edit && [p.sure ? h('p', t('링크에 들어 있던 지문과 같은 PC 입니다.', 'The certificate matches the one in the link.')) : h('p', t('아래 지문이 그 PC 의 RackUp › 설정 › 인증서에 보이는 것과 같은지 확인하세요. 다르면 다른 사람이 끼어든 것일 수 있습니다.', 'Compare this fingerprint with RackUp › Settings › Certificate on that PC. If it differs, someone may be in between.')), h('code.fp', p.fp), !p.sure && h('label.checkline', same, t('지문이 같습니다', 'The fingerprints match'))], field(t('이름', 'Name'), n), field(t('묶음 (선택)', 'Group (optional)'), g), edit && field(t('주소', 'Address'), ad), field(t('MAC 주소 (선택)', 'MAC address (optional)'), m, t('꺼진 PC 를 깨울 때 씁니다. 같은 네트워크에 있으면 저절로 채워집니다.', 'Used to wake it. Filled in automatically on the same network.'))), () => [btn(t('취소', 'Cancel'), () => d.close(), 'quiet'), ok]);
   }
+}
+
+// ── 여러 PC 한 번에 ──
+function fleet(p) {
+  p.say(t('고른 PC 들에 같은 일을 하고 결과를 한 표로 봅니다. 다른 PC 에서는 이을 때 준 권한만큼만 됩니다.', 'Does one thing on every PC you pick and shows the results in one table. On other PCs it can only do what the link allows.')); const out = h('div'), box = h('div'); let what = 'today', pick = null, svc = '';
+  const RES = { ok: [t('됨', 'Done'), 'good'], same: [t('이미 그 상태', 'Already so'), ''], off: [t('건너뜀', 'Skipped'), ''], bad: [t('안 됨', 'Failed'), 'bad'] };
+  const table = r => sec(t('결과', 'Results'), when(r.t, true), h('div.tblwrap', h('table.tbl.fleet', h('thead', h('tr', ['PC', t('결과', 'Result'), t('내용', 'Details')].map(x => h('th', { scope: 'col' }, h('span', x))))), h('tbody', r.rows.map(x => h('tr', h('td', x.name), h('td', tag(...(RES[x.state] || RES.bad)), x.level && x.level !== 'good' && [' ', tag(t('살펴볼 것', 'To check'), 'warn')]), h('td.wrap', x.text)))))), r.undo && btn(t('모두 취소', 'Cancel all'), e => run(r.undo, r.rows.filter(x => x.state === 'ok').map(x => x.pc), e.currentTarget)));
+  const run = (id, pcs, b, name) => busy(b, async () => { fill(out, h('div.wait', h('span.nt-dots', h('i'), h('i'), h('i')), t('기다리는 중', 'Waiting for answers'))); try { const r = await op('fleet.run', { do: id, pcs, name, confirm: true }); if (!p.sig.aborted) fill(out, table(r)); } catch (e) { fill(out); throw e; } });
+  p.load(() => op('fleet.list'), d => {
+    if (!d.can) return h('p.notice', icon('lock'), t('여러 PC 에 한 번에 하는 일은 관리자이면서 앱 권한이 있는 접속만 할 수 있습니다.', 'Only an admin connection with the app permission can act on several PCs at once.')); pick ??= new Set(d.pcs.filter(x => x.linked && x.state === 'on').map(x => x.id));
+    const draw = () => { const a = d.acts.find(x => x.id === what); fill(box, h('div.stepf', select(d.acts.map(x => [x.id, x.name]), what, v => { what = v; draw(); }, t('할 일', 'What to do')), what === 'svc' && input({ value: svc, placeholder: 'Spooler', maxlength: 200, 'aria-label': t('서비스 이름', 'Service name'), oninput: e => svc = e.target.value })), h('div.checks', d.pcs.map(x => { const can_ = x.linked || what === 'wake' && x.wake, s = st(x); return h('label', h('input', { type: 'checkbox', checked: pick.has(x.id) && can_, disabled: !can_, onchange: e => e.target.checked ? pick.add(x.id) : pick.delete(x.id) }), h('span', x.name, h('small.nt-sub.block', x.me ? t('이 PC', 'This PC') : !x.linked ? t('잇지 않음', 'Not linked') : s[0]))); })), btn(a.safe ? t('보기', 'Go') : t('하기', 'Do it'), async e => { const b = e.currentTarget, ids = d.pcs.filter(x => pick.has(x.id) && (x.linked || what === 'wake' && x.wake)), names = ids.map(x => x.name).join(', '); if (a.safe || await ask(a.name, t(`${ids.length}대에 합니다: ${names}`, `On ${ids.length}: ${names}`), t('하기', 'Do it'), { safe: !['restart', 'shutdown'].includes(what) })) run(what, ids.map(x => x.id), b, svc); }, 'primary', 'play')); };
+    draw(); return [sec(t('할 일과 PC', 'What and where'), null, box), d.pcs.length < 2 && h('p.nt-sub', t('다른 PC 를 추가하고 ‘잇기’를 하면 여기에 나옵니다.', 'Add another PC and link it to see it here.')), out];
+  });
+}
+
+// ── 켜짐 달력 ──
+export function calendar(p) {
+  let n = 3; const loc = document.documentElement.lang, detail = h('div.mini'), hrs = x => dur(x).replace(/ 0분$| 0m$/, '');
+  p.load(async () => { const now = new Date(), span = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(now.getFullYear(), now.getMonth() - n + 1, 1)) / 864e5) + 1, [r, l] = await Promise.all([op('power.days', { days: span }), op('power.log', { days: span })]); r.log = l.entries; return r; }, r => {
+    p.say([r.avg != null && t(`하루 평균 ${hrs(r.avg)} 켜져 있습니다.`, `On for ${hrs(r.avg)} a day on average.`), r.usualOn && r.usualOff && t(` 보통 ${r.usualOn} 무렵 켜고 ${r.usualOff} 무렵 끕니다.`, ` Usually turned on around ${r.usualOn} and off around ${r.usualOff}.`)]); const months = new Map(); for (const x of r.days) { const k = x.d.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(x); }
+    const words = x => x.none * 2 > x.len ? t('기록 없음', 'no record') : [t('켜짐 ', 'on ') + hrs(x.on), x.sleep > 600 && t('절전 ', 'asleep ') + hrs(x.sleep), x.off > 600 && t('꺼짐 ', 'off ') + hrs(x.off), x.lost && t(`갑자기 꺼짐 ${x.lost}번`, `${x.lost} unexpected`)].filter(Boolean).join(' · ');
+    const day = (x, b) => { document.querySelectorAll('.cald[aria-pressed=true]').forEach(e => e.setAttribute('aria-pressed', 'false')); b?.setAttribute('aria-pressed', 'true'); const e = r.log.filter(y => y.t >= x.t && y.t < x.t + x.len); fill(detail, h('div', h('b.grow', new Date(x.t * 1000).toLocaleDateString(loc, { month: 'long', day: 'numeric', weekday: 'long' })), h('span', words(x))), e.length ? e.slice().reverse().map(line) : h('p.nt-sub', t('이날은 켜거나 끈 일이 없습니다.', 'Nothing was turned on or off that day.'))); };
+    const wd = Array.from({ length: 7 }, (_, i) => new Date(2026, 1, 1 + i).toLocaleDateString(loc, { weekday: 'narrow' })); const cell = x => { const none = x.none * 2 > x.len, f = Math.round(100 * x.on / Math.max(1, x.len)), d = new Date(x.t * 1000), b = h('button.cald', { type: 'button', 'aria-pressed': 'false', cls: none ? 'none' : '', title: words(x), 'aria-label': d.toLocaleDateString(loc, { month: 'long', day: 'numeric' }) + ', ' + words(x), css: { '--f': none ? '0%' : Math.round(8 + f * .44) + '%' }, onclick: () => day(x, b) }, d.getDate(), x.lost > 0 && h('i')); cells.set(x, b); return b; };
+    const cells = new Map(); queueMicrotask(() => day(r.days.at(-1), cells.get(r.days.at(-1))));
+    return [h('div.between', h('div.legend', h('span', h('i.key.cal1'), t('조금 켜짐', 'On a little')), h('span', h('i.key.cal2'), t('오래 켜짐', 'On a lot')), h('span', h('i.key.callost'), t('갑자기 꺼짐', 'Went off unexpectedly'))), select([['1', t('이번 달', 'This month')], ['3', t('석 달', '3 months')], ['12', t('1년', '1 year')]], String(n), v => { n = +v; again(); }, t('기간', 'Range'))), h('div.cals', [...months].reverse().map(([k, l]) => h('section.nt-box', h('h3', new Date(k + '-15T12:00').toLocaleDateString(loc, { year: 'numeric', month: 'long' })), h('div.calgrid', wd.map(x => h('span.nt-sub', x)), Array.from({ length: new Date(l[0].t * 1000).getDay() }, () => h('span')), l.map(cell))))), sec(t('고른 날', 'Selected day'), null, detail)];
+  }); const again = () => calendar(p);
 }
 
 // ── 켜짐 · 꺼짐 기록 ──

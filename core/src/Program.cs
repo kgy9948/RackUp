@@ -7,7 +7,7 @@ using Host = RackUp.Host;
 
 return Cli.Main2(args);
 
-public static class Cli
+public static partial class Cli
 {
     static bool _json, _yes; static List<string> A; static Host _h;
     static string Opt(string n, string def = null) { for (int i = 0; i < A.Count; i++) { if (A[i].StartsWith(n + "=")) { var v = A[i][(n.Length + 1)..]; A.RemoveAt(i); return v; } if (A[i] == n && i + 1 < A.Count) { var v = A[i + 1]; A.RemoveRange(i, 2); return v; } } return def; }
@@ -48,6 +48,7 @@ public static class Cli
             }
             case "help": case "-h": case "/?": return Help(); case "version": Console.WriteLine("RackUp " + App.Version); return 0;
             case "top": { var pal = Pal(); if (Opt("--shot") is { } sh) { var wh = sh.Split('x').Select(int.Parse).ToArray(); Console.Write(Top.Shot(H, pal, wh[0], wh[1], Flag("--color"), Opt("--mode", ""))); return 0; } if (Flag("--themes")) { foreach (var p in Palette.All()) Console.WriteLine($"{p.Id,-14} {p.Name}"); return 0; } Unknown(); return Top.Run(H, pal); }
+            case "today": case "fix": case "snap": case "promise": case "promises": return CareCmd(cmd);
             case "ps": return Ps(); case "kill": return Kill(); case "services": case "service-list": case "svc": return Services(); case "disks": case "disk": return Disks(); case "net": return Net_(); case "power": return Power(); case "mem": return Mem(); case "events": return Events(); case "peers": case "peer": return PeersCmd(); case "now": return NowCmd(); case "scene": case "scenes": return SceneCmd(); case "rule": case "rules": return RuleCmd(); case "prog": case "program": return ProgCmd(); case "apps": { var l = List(Op("app.list")); var f = A.FirstOrDefault(); if (f != null) l = l.Where(x => x.Str("name").Contains(f, StringComparison.OrdinalIgnoreCase)).ToList(); return Out(l, () => Table(new[] { L.S("이름", "Name"), L.S("버전", "Version"), L.S("만든 곳", "Publisher"), L.S("크기", "Size") }, l.Select(x => new[] { x.Str("name"), x.Str("version"), x.Str("company"), x.Long("size") > 0 ? U.Size(x.Long("size")) : "" }), "3")); }
             case "updates": { var o = (Obj)Op("upd.state", new Obj("fresh", Flag("--check"))); return Out(o, () => { var p = List(o["pending"]); Console.WriteLine(p.Count == 0 ? L.S("설치할 업데이트가 없습니다.", "No updates waiting.") : L.S($"설치할 업데이트 {p.Count}개", $"{p.Count} updates waiting")); foreach (var x in p) Console.WriteLine("  " + x.Str("title")); Console.WriteLine(L.S("마지막 확인: ", "Last checked: ") + When(o.Long("checked"))); }); }
             case "tasks": { var l = List(Op("task.list")); if (!Flag("--all")) l = l.Where(x => !x.Str("folder", "").StartsWith("\\Microsoft")).ToList(); return Out(l, () => Table(new[] { L.S("이름", "Name"), L.S("켜짐", "On"), L.S("언제", "When"), L.S("다음", "Next") }, l.Select(x => new[] { x.Str("name"), x.Bool("on", true) ? "●" : "○", x.Str("when"), x.Str("next") }))); }
@@ -227,6 +228,10 @@ public static class Cli
               rackup power shutdown|restart|sleep|hibernate|lock|signout [--in 초] · power cancel
               rackup apps · updates · tasks · startup · events · wake MAC
               rackup events power [--days N]   켜짐 · 꺼짐 · 다시 시작 · 절전 · 갑자기 꺼짐의 기록
+              rackup today [N]            오늘(또는 N일 전)의 PC 를 몇 줄로
+              rackup fix [do 번호|undo 번호]   바로 고칠 수 있는 것 · 고치기 · 되돌리기
+              rackup snap [take 이름|diff [이름]]   지금 모습 찍어 두기 · 지금과 견주기
+              rackup promise              약속이 지켜지고 있는지
               rackup peers [add 주소|remove 이름|wake 이름]   다른 PC 가 켜져 있는지 보고 깨우기
 
               rackup now [show 앱]        다른 Now 앱의 상태 (start · quit · restart 앱, do 앱 할일, check, update 앱, log 앱, events)
@@ -260,6 +265,10 @@ public static class Cli
               rackup power shutdown|restart|sleep|hibernate|lock|signout [--in SEC] · power cancel
               rackup apps · updates · tasks · startup · events · wake MAC
               rackup events power [--days N]   on, off, restart, sleep and unexpected loss history
+              rackup today [N]            today (or N days ago) in a few lines
+              rackup fix [do NUMBER|undo NUMBER]   what can be fixed at once, fix it, undo it
+              rackup snap [take NAME|diff [NAME]]   take a snapshot, compare with now
+              rackup promise              whether your promises are kept
               rackup peers [add ADDRESS|remove NAME|wake NAME]   see whether other PCs are on, and wake them
 
               rackup now [show APP]       state of the other Now apps (start, quit, restart APP, do APP ACTION, check, update APP, log APP, events)

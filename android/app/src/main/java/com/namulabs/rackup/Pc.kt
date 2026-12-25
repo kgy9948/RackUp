@@ -41,7 +41,7 @@ class Pc(val id: String) {
     var stats by mutableStateOf<JSONObject?>(null); var statsAt = 0L; val cpu = mutableStateListOf<Float>(); val mem = mutableStateListOf<Float>()
     var procs by mutableStateOf<List<Proc>?>(null); internal val procMap = LinkedHashMap<Int, Proc>()
     /** 바뀌었다는 소식의 수: 화면이 다시 읽게 */
-    var powerTurn by mutableIntStateOf(0); var nowTurn by mutableIntStateOf(0); var progTurn by mutableIntStateOf(0); var autoTurn by mutableIntStateOf(0); var memTurn by mutableIntStateOf(0)
+    var powerTurn by mutableIntStateOf(0); var nowTurn by mutableIntStateOf(0); var progTurn by mutableIntStateOf(0); var autoTurn by mutableIntStateOf(0); var memTurn by mutableIntStateOf(0); var careTurn by mutableIntStateOf(0)
     var live by mutableStateOf(false)
 
     val linked get() = device.isNotEmpty() || ses.isNotEmpty()

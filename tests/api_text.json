@@ -75,6 +75,22 @@
 },
 "prog.icons": {
 "ids": []
+},
+"care.today": {},
+"fix.do": {
+"id": "startup:hkcu|OldTool",
+"confirm": true
+},
+"promise.list": {},
+"power.days": {
+"days": 3
+},
+"fleet.run": {
+"do": "space",
+"pcs": [
+"",
+"demo1"
+]
 }
 },
 "sys.info": [
@@ -764,5 +780,85 @@ null,
 "prog.far": [
 "pc:id, do:list|detail|icons|act|undo|set|watch|keep|log|usage|startup, args:{}",
 "the same on a linked PC, through this one. Needs admin + **progs** here; there the permission given when linking counts. Put `confirm:true` beside `do` for end, close and block"
+],
+"care.today": [
+"back:int",
+"one day in a few lines, ready to show. `back` = days ago, 0 to 6. `lines[].level`: good info warn bad, `page` = page of the web app. Lines of features that are off, or need a higher role, are left out. Since 0.10.0, like everything in this block"
+],
+"care.log": [
+"max:int",
+"what quick fixes and promises did, newest first. `undo:true` = `fix.undo` works for it"
+],
+"fix.list": [
+null,
+"clear problems that can be fixed at once. `will` = exactly what would be done, `undo` = how it is put back. With `page` there is nothing to press: the person chooses there (nothing is deleted or ended by a fix)"
+],
+"fix.do": [
+"id:text!, seen:text",
+"does what `will` said. Send `seen` from the list: if it would now do something else, the answer is `changed`. At most 12 an hour (`busy`). Each step is checked again with this connection's role"
+],
+"fix.undo": [
+"id:text!",
+"undoes an entry of `care.log` or of `promise.list` (`last`). Program and app steps also need **progs** or **apps**"
+],
+"fix.hide": [
+"id:text!, on:bool",
+"takes a problem off the list, `on:false` puts it back"
+],
+"snap.list": [
+null,
+"snapshots for before and after"
+],
+"snap.take": [
+"name:text",
+"records installed programs, startup apps, services, tasks, firewall rules, drivers and free space. Takes a few seconds. Keeps 20"
+],
+"snap.diff": [
+"a:text!, b:text",
+"what changed between two snapshots. Without `b`: compared with now. Groups of features that are off are left out (`off` = how many)"
+],
+"snap.del": [
+"id:text!",
+"deletes a snapshot"
+],
+"snap.daily": [
+"on:bool",
+"needs **auto**. One snapshot a day by itself, keeps 7"
+],
+"care.forecast": [
+null,
+"LABS (`labs_off` until turned on at `host.set` `labs`). Estimates from daily readings: always show them as estimates, with `basis`. `sure`: low mid high. Empty until `need` days exist"
+],
+"promise.list": [
+null,
+"states to be kept. `ok`: true kept, false broken, null not measured. `since`, `now` (text), `last` = the last thing it did (`fix.undo` with `last.id`)"
+],
+"promise.set": [
+"id:text, name:text, on:bool, kind:disk|temp|mem|proc|svc|up, vol, gb, c, pct, mins, exe, svc, days, max:int, steps:[…]!",
+"needs **auto**; steps on programs or apps also **progs** or **apps**. Steps: notify, scan (measures junk, deletes nothing), mem, svc start, app start, prog eco.on / priority / cpu. Anything that ends, closes or deletes is refused"
+],
+"promise.del": [
+"id:text!",
+"needs **auto**"
+],
+"promise.on": [
+"id:text!, on:bool",
+"turning on needs **auto**, turning off only admin"
+],
+"auto.rehearse": [
+"id:text | promise:text",
+"LABS. Holds a rule or a promise against past records: `act` = times it would have acted, `rest` = held back by the hourly limit. Does nothing. `can:false` = nothing is recorded for that trigger (`why`)"
+],
+"power.days": [
+"days:int",
+"seconds on, asleep, off and unknown for every day, oldest first; `usualOn` and `usualOff` are the usual times (null when unclear)"
+],
+"fleet.list": [
+null,
+"PCs and actions for `fleet.run`"
+],
+"fleet.run": [
+"do:text!, pcs:[text]!, name:text",
+"one action on several PCs, `\"\"` = this one. Needs admin + **apps** here; on a linked PC only what the link allows. `rows[].state`: ok same off bad. Restart and shutdown wait one minute and can be cancelled (`undo`)"
 ]
 }

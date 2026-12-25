@@ -44,7 +44,7 @@ public static unsafe class WServices
                 for (int i = 0; i < cnt; i++)
                 {
                     byte* p = (byte*)b + i * 56; string name = new(*(char**)p), disp = new(*(char**)(p + 8)); uint st = *(uint*)(p + 20), ctl = *(uint*)(p + 24); int pid = *(int*)(p + 44);
-                    var o = new Obj("name", name, "title", disp, "state", st < St.Length ? St[st] : "", "pid", pid, "canStop", (ctl & 1) != 0); if (Protected(name)) o["sys"] = true;
+                    var o = new Obj("name", name, "title", disp, "state", st < St.Length ? St[st] : "", "pid", pid, "canStop", (ctl & 1) != 0); if (st == 1) o["exit"] = (long)*(uint*)(p + 28); if (Protected(name)) o["sys"] = true;
                     if (config) { var h = OpenServiceW(m, name, 1); if (h != 0) { try { Cfg(h, o, false); } finally { CloseServiceHandle(h); } } }
                     r.Add(o);
                 }
@@ -62,7 +62,7 @@ public static unsafe class WServices
             if (QueryServiceConfigW(h, (void*)b, 8192, out _))
             {
                 byte* p = (byte*)b; uint st = *(uint*)(p + 4); o["start"] = st < Ty.Length ? Ty[st] : ""; o["path"] = N.Str(*(IntPtr*)(p + 16)); o["account"] = N.Str(*(IntPtr*)(p + 48));
-                int d; if (st == 2 && QueryServiceConfig2W(h, 3, &d, 4, out _) && d != 0) o["start"] = "delayed";
+                int d; if (st == 2 && QueryServiceConfig2W(h, 3, &d, 4, out _) && d != 0) o["start"] = "delayed"; if (st == 2) { var tb = stackalloc byte[4096]; if (QueryServiceConfig2W(h, 8, tb, 4096, out int tn) ? *(uint*)tb > 0 : tn > 4096) o["trig"] = true; }   // 필요할 때만 켜지는 서비스
                 if (full) { var dep = new List<object>(); char* q = *(char**)(p + 40); while (q != null && *q != 0) { var s = new string(q); if (!s.StartsWith('+')) dep.Add(s); q += s.Length + 1; } o["needs"] = dep; }
             }
             if (QueryServiceConfig2W(h, 1, (void*)b, 8192, out _)) { var d = N.Str(*(IntPtr*)b); o["desc"] = d; }

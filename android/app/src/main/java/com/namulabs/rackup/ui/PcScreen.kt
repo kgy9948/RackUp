@@ -26,6 +26,7 @@ import org.json.JSONObject
 
 class PageDef(val id: String, val icon: ImageVector, val name: String, val can: Boolean = true)
 fun pages(p: Pc) = listOf(
+    PageDef("care", Icons.Outlined.MonitorHeart, t("돌보기", "Care"), p.has("care") && p.since("0.10.0")),
     PageDef("prog", Icons.Outlined.Widgets, t("프로그램", "Programs"), p.has("process") && p.since("0.9.3")), PageDef("proc", Icons.Outlined.Layers, t("프로세스", "Processes"), p.has("process")), PageDef("mem", Icons.Outlined.Memory, t("메모리", "Memory"), p.has("memory") && p.win && p.since("0.9.2")),
     PageDef("auto", Icons.Outlined.AutoAwesome, t("장면과 규칙", "Scenes and rules"), p.has("auto") && p.since("0.9.2")), PageDef("svc", Icons.Outlined.Tune, t("서비스", "Services"), p.has("service")), PageDef("disk", Icons.Outlined.Storage, t("저장소", "Storage"), p.has("storage")),
     PageDef("power", Icons.Outlined.PowerSettingsNew, t("전원", "Power"), p.has("power")), PageDef("evt", Icons.AutoMirrored.Outlined.ListAlt, t("이벤트", "Events"), p.has("event") && p.operate), PageDef("now", Icons.Outlined.Apps, t("Now 앱", "Now apps"), p.has("now") && p.win),
@@ -54,7 +55,7 @@ private fun PageBody(p: Pc, id: String, back: (() -> Unit)?) {
     if (d == null) { NowPage(p.name, onBack = back) { NowEmpty(t("이 PC 에서 허락하지 않은 화면입니다.", "This page is not allowed on that PC.")) }; return }
     // 꺼져 있으면 낡은 값을 보여 주지 않음
     if (!p.on) { minute(); NowPage(d.name, p.name, back) { NowEmpty(stateText(p, true)); if (canWake(p)) NowBtn(t("깨우기", "Wake up"), Modifier.align(Alignment.CenterHorizontally), icon = Icons.Outlined.PowerSettingsNew) { wake(p) } }; return }
-    when (id) { "prog" -> Programs(p, back); "mem" -> PcMemory(p, back); "auto" -> AutoPage(p, back); "proc" -> Procs(p, back); "svc" -> Services(p, back); "disk" -> Disks(p, back); "power" -> PowerPage(p, back); "evt" -> Events(p, back); "now" -> NowApps(p, back); "file" -> Files(p, back); else -> TermPage(p, back) }
+    when (id) { "care" -> CarePage(p, back); "prog" -> Programs(p, back); "mem" -> PcMemory(p, back); "auto" -> AutoPage(p, back); "proc" -> Procs(p, back); "svc" -> Services(p, back); "disk" -> Disks(p, back); "power" -> PowerPage(p, back); "evt" -> Events(p, back); "now" -> NowApps(p, back); "file" -> Files(p, back); else -> TermPage(p, back) }
 }
 
 @Composable

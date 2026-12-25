@@ -8,6 +8,7 @@ public static class Modules
     public static readonly Module[] All =
     {
         new("system", "한눈에", "Overview", "CPU · 메모리 · 디스크 · 네트워크 상태와 그래프", "CPU, memory, disk and network state with graphs"),
+        new("care", "돌보기", "Care", "오늘의 PC · 바로 고침 · 전후 비교", "Today's report, one-press fixes, before and after"),
         new("process", "프로세스", "Processes", "실행 중인 프로그램 보기 · 끝내기 · 우선순위", "See, end and prioritise running programs"),
         new("service", "서비스", "Services", "서비스 시작 · 중지 · 시작 유형", "Start, stop and configure services"),
         new("task", "예약 작업", "Scheduled tasks", "정해진 때에 실행되는 작업", "Things that run on a schedule"),

@@ -16,6 +16,11 @@ public static partial class Ops
         Add("sys.info", "system", V, (c, a) => { var o = W ? WHw.Info() : LSys.Info(); if (c.H?.Cfg.HideName == true && !c.Local) { o["host"] = c.H.Cfg.ShownName; o["user"] = ""; } o["name"] = c.H?.Cfg.ShownName ?? Environment.MachineName; return o; });
         Add("sys.stats", "system", V, (c, a) => c.H.Col.Last ?? c.H.Col.SampleNow());
         Add("sys.history", "system", V, (c, a) => c.H.Hist.Read(Need(a, "range"), a.Strs("keys")));
+        // ── 돌보기: 오늘의 PC · 바로 고침 · 전후 비교 (하는 일은 모두 위아래의 op 를 부른 사람의 권한으로 다시 지남) ──
+        Add("care.today", "care", V, (c, a) => c.H.Care.Today(c, Math.Clamp(a.Int("back"), 0, 6)), quiet: true); Add("care.log", "care", V, (c, a) => c.H.Care.Acts(c, Math.Clamp(a.Int("max", 50), 1, 200)), quiet: true);
+        Add("fix.list", "care", V, (c, a) => c.H.Care.Fixes(c), quiet: true); Add("fix.do", "care", O, (c, a) => c.H.Care.Fix(c, a), danger: true); Add("fix.undo", "care", O, (c, a) => c.H.Care.Undo(c, a), danger: true); Add("fix.hide", "care", O, (c, a) => c.H.Care.Hide(a));
+        Add("snap.list", "care", V, (c, a) => c.H.Care.SnapList(c), quiet: true); Add("snap.take", "care", O, (c, a) => c.H.Care.SnapTake(c, a)); Add("snap.diff", "care", O, (c, a) => c.H.Care.SnapDiff(c, a), quiet: true); Add("snap.del", "care", O, (c, a) => c.H.Care.SnapDel(a), danger: true); Add("snap.daily", "care", A, (c, a) => c.H.Care.SnapAuto(c, a));
+        Add("care.forecast", "care", V, (c, a) => c.H.Care.Forecast(c), quiet: true);
         // ── 프로세스 ──
         Add("proc.list", "process", V, (c, a) => c.H.Col.Procs());
         Add("proc.detail", "process", V, (c, a) => { var o = W ? WProcs.Detail(Pid(a)) : LProcs.Detail(Pid(a)); if (c.Role < O) { o.Remove("cmd"); o.Remove("modules"); } return o; }, elevate: true);
@@ -117,6 +122,8 @@ public static partial class Ops
         Add("auto.list", "auto", V, (c, a) => c.H.Rules.List(c), quiet: true); Add("auto.choices", "auto", A, (c, a) => c.H.Rules.Choices(c), quiet: true); Add("auto.log", "auto", V, (c, a) => c.H.Rules.Logs(Math.Clamp(a.Int("max", 100), 1, 500)), quiet: true);
         Add("scene.set", "auto", A, (c, a) => c.H.Rules.Set(c, a, false)); Add("scene.del", "auto", A, (c, a) => c.H.Rules.Del(c, Need(a, "id"), false)); Add("scene.run", "auto", O, (c, a) => c.H.Rules.Scene(c, a, false)); Add("scene.undo", "auto", O, (c, a) => c.H.Rules.Scene(c, a, true));
         Add("rule.set", "auto", A, (c, a) => c.H.Rules.Set(c, a, true)); Add("rule.del", "auto", A, (c, a) => c.H.Rules.Del(c, Need(a, "id"), true)); Add("rule.on", "auto", A, (c, a) => c.H.Rules.Switch(c, a)); Add("rule.test", "auto", A, (c, a) => c.H.Rules.Test(c, a));
+        Add("promise.list", "auto", V, (c, a) => c.H.Care.KeepList(c), quiet: true); Add("promise.set", "auto", A, (c, a) => c.H.Care.KeepSet(c, a)); Add("promise.del", "auto", A, (c, a) => c.H.Care.KeepDel(c, Need(a, "id"))); Add("promise.on", "auto", A, (c, a) => c.H.Care.KeepOn(c, a));
+        Add("auto.rehearse", "auto", A, (c, a) => c.H.Rules.Rehearse(c, a), quiet: true);
         HostOps.Register(Add);
     }
     /// <summary>검사할 곳: 고정 드라이브의 맨 위만 (임의 경로를 받지 않음)</summary>

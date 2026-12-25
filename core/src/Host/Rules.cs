@@ -6,7 +6,7 @@ using System.Globalization;
 
 namespace RackUp;
 
-public sealed class Rules(Host h) : IDisposable
+public sealed partial class Rules(Host h) : IDisposable
 {
     static long Tick => Environment.TickCount64; static readonly bool Quick = Environment.GetEnvironmentVariable("RACKUP_BIND") == "127.0.0.1" && Environment.GetEnvironmentVariable("RACKUP_TEST_NOW") != null;
     static bool Near(Ctx c) => c.Local || c.S?.Via == "ticket"; public static bool Can(Ctx c) => Near(c) || c.S?.Role >= Role.Admin && c.S.Auto; bool Run_(Ctx c) => NowApps.May(c);
@@ -15,7 +15,7 @@ public sealed class Rules(Host h) : IDisposable
 
     // ── 모양 검사: 설정 파일에서 읽은 것도 같은 규칙으로 거름 ──
     static readonly string[] Basic = { "start", "open", "quit", "restart", "auto.on", "auto.off" }, Lvl = { "apps", "light", "standby", "all" };
-    static Obj Step(Obj s, bool rule)
+    public static Obj Step(Obj s, bool rule)
     {
         string pc = U.Cut(s.Str("pc", ""), 40); switch (s.Str("do"))
         {
@@ -84,7 +84,7 @@ public sealed class Rules(Host h) : IDisposable
     static string Say(Obj f, string v) => f.Str("as") == "bool" ? NowSpec.T(f.Sub(v == "true" ? "on" : "off")) ?? v : f.Str("as") == "map" ? NowSpec.T(f.Sub("map")?.Sub(v ?? "")) ?? v : v + NowSpec.T(f.Sub("unit"));
     List<object> Steps(Obj it) => it.List("steps").OfType<Obj>().Select(s => { var o = new Obj(); foreach (var kv in s) o[kv.Key] = kv.Value; o["say"] = Text(s); o["danger"] = Risky(s); return (object)o; }).ToList();
     static bool Risky(Obj s) => s.Str("do") == "app" && (s.Str("act") is "quit" or "restart" || NowSpec.All.TryGetValue(s.Str("app"), out var sp) && NowSpec.Rows(sp, "actions").FirstOrDefault(q => q.Str("id") == s.Str("act"))?.Int("danger") > 0) || s.Str("do") == "svc" || s.Str("do") == "prog" && s.Str("act") is "end" or "suspend" || s.Str("do") == "mem" && s.Str("level") == "all";
-    public object List(Ctx c) => new Obj("can", Can(c), "run", Run_(c), "on", h.Cfg.IsOn("auto"), "scenes", Of("scenes").Select(s => { var o = new Obj("id", s["id"], "name", s["name"], "pin", s["pin"], "stop", s["stop"], "steps", Steps(s)); lock (_last) if (_last.TryGetValue(s.Str("id"), out var r)) o["last"] = r.Copy(); return (object)o; }).ToList(),
+    public object List(Ctx c) => new Obj("can", Can(c), "run", Run_(c), "on", h.Cfg.IsOn("auto"), "rehearse", h.Cfg.Labs.Bool("rehearse"), "scenes", Of("scenes").Select(s => { var o = new Obj("id", s["id"], "name", s["name"], "pin", s["pin"], "stop", s["stop"], "steps", Steps(s)); lock (_last) if (_last.TryGetValue(s.Str("id"), out var r)) o["last"] = r.Copy(); return (object)o; }).ToList(),
         "rules", Of("rules").Select(s => { var o = new Obj("id", s["id"], "name", s["name"], "on", s["on"], "when", s["when"], "say", Text2(s.Sub("when")), "max", s["max"], "tries", s["tries"], "steps", Steps(s)); lock (_st) if (_st.TryGetValue(s.Str("id"), out var t)) { if (t.Rest > U.Now) o["rest"] = t.Rest; if (t.Busy) o["busy"] = true; } lock (_log) if (_log.LastOrDefault(x => x.Str("id") == s.Str("id")) is { } l) o["last"] = new Obj("t", l["t"], "ok", l["ok"], "test", l["test"]); return (object)o; }).ToList());
     /// <summary>만들기 창에서 고를 것: 이 PC 와 이어 둔 PC 의 앱 · 앱마다의 일과 값</summary>
     public object Choices(Ctx c)

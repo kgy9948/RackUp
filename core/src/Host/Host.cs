@@ -3,23 +3,23 @@ namespace RackUp;
 
 public sealed class Host
 {
-    public static Host Current; public Config Cfg; public Audit Audit; public Auth Auth; public Web Web; public Collector Col; public History Hist; public Alerts Alerts; public Files Files; public Jobs Jobs = new(); public PowerPlan Power; public Helper Helper; public LocalPipe Pipe; public Remote Remote; public PowerLog PLog; public Peers Peers; public NowApps Now; public Rules Rules; public MemAuto Mem; public Progs Progs;
+    public static Host Current; public Config Cfg; public Audit Audit; public Auth Auth; public Web Web; public Collector Col; public History Hist; public Alerts Alerts; public Files Files; public Jobs Jobs = new(); public PowerPlan Power; public Helper Helper; public LocalPipe Pipe; public Remote Remote; public PowerLog PLog; public Peers Peers; public NowApps Now; public Rules Rules; public MemAuto Mem; public Progs Progs; public Care Care; public Fleet Fleet;
     public event Action<string, Obj> Event; readonly ManualResetEventSlim _quit = new(); public void Fire(string ev, Obj o) { try { Event?.Invoke(ev, o); } catch { } Pipe?.Broadcast(ev, o); }
 
     /// <summary>명령줄 · 일꾼용: 웹 없이 기능만</summary>
     public static Host Light() { var h = new Host { Cfg = new Config() }; h.Files = new(h.Cfg); h.Helper = new(h); h.Power = new(h); h.Col = new(h); h.Now = new(h); h.Mem = new(h); h.Progs = new(h); return h; }
     public static Host Full()
     {
-        var h = new Host { Cfg = Config.Load() }; h.Audit = new(Path.Combine(App.DataDir, "audit.jsonl")); h.Auth = new(h.Cfg, h.Audit); h.Files = new(h.Cfg); h.Helper = new(h); h.Power = new(h); h.Hist = new(Path.Combine(App.DataDir, "history.bin")); h.Alerts = new(h); h.Col = new(h); h.Web = new(h); h.Remote = new(h); h.PLog = new(h); h.Peers = new(h); h.Now = new(h); h.Mem = new(h); h.Progs = new(h); h.Rules = new(h); h.Pipe = new(h);
+        var h = new Host { Cfg = Config.Load() }; h.Audit = new(Path.Combine(App.DataDir, "audit.jsonl")); h.Auth = new(h.Cfg, h.Audit); h.Files = new(h.Cfg); h.Helper = new(h); h.Power = new(h); h.Hist = new(Path.Combine(App.DataDir, "history.bin")); h.Alerts = new(h); h.Col = new(h); h.Web = new(h); h.Remote = new(h); h.PLog = new(h); h.Peers = new(h); h.Now = new(h); h.Mem = new(h); h.Progs = new(h); h.Rules = new(h); h.Care = new(h); h.Fleet = new(h); h.Pipe = new(h);
         h.Auth.Event += (k, o) => { h.Fire(k, o); if (k == "login" && o.Str("via") is "pin" or "password") h.Alerts.NewDevice(o); }; h.Alerts.Raised += o => h.Fire("alert", o); h.Power.Changed += () => h.Fire("power", h.Power.State()); h.Helper.Changed += () => h.Fire("helper", new Obj("on", h.Helper.Ready)); return h;
     }
     public void Start()
     {
-        Current = this; Pipe.Start(); if (App.Split) Helper.AttachService(); if (Demo.On) Demo.Seed(this); PLog.Start(); Win.WService.Ending = () => PLog.Ending("pc"); Web.Start(); Col.Start(); Remote.Sync(); Peers.Start(); Now.Start(); Mem.Start(); Progs.Start(); Rules.Start(); Audit.Add(L.S("RackUp", "RackUp"), "", "", "host.start", App.Version + (App.AsService ? " · service" : ""), true);
+        Current = this; Pipe.Start(); if (App.Split) Helper.AttachService(); if (Demo.On) Demo.Seed(this); PLog.Start(); Win.WService.Ending = () => PLog.Ending("pc"); Web.Start(); Col.Start(); Remote.Sync(); Peers.Start(); Now.Start(); Mem.Start(); Progs.Start(); Rules.Start(); Care.Start(); Audit.Add(L.S("RackUp", "RackUp"), "", "", "host.start", App.Version + (App.AsService ? " · service" : ""), true);
     }
     public void Quit() => _quit.Set();
     public void Wait(CancellationToken ct) { try { _quit.Wait(ct); } catch (OperationCanceledException) { } }
-    public void Stop() { try { PLog.Ending("app", 250); PLog.Dispose(); Rules.Dispose(); Mem.Dispose(); Progs.Dispose(); Peers.Stop(); Now.Dispose(); } catch { } try { Remote.Stop(); } catch { } Web.Stop(); Col.Dispose(); Hist?.Dispose(); Helper.Stop(); Pipe.Stop(); if (Current == this) Current = null; }
+    public void Stop() { try { PLog.Ending("app", 250); PLog.Dispose(); Care.Dispose(); Rules.Dispose(); Mem.Dispose(); Progs.Dispose(); Peers.Stop(); Now.Dispose(); } catch { } try { Remote.Stop(); } catch { } Web.Stop(); Col.Dispose(); Hist?.Dispose(); Helper.Stop(); Pipe.Stop(); if (Current == this) Current = null; }
     /// <summary>연결 설정이 바뀌면 문 · UPnP · P2P 를 다시</summary>
     public void Rebind() => _ = Task.Run(async () => { await Task.Delay(300); Web.Start(); Remote.Sync(); Fire("host", new Obj("changed", true)); });
 }
@@ -31,7 +31,7 @@ public static class HostOps
     static object Ok => new Obj("ok", true);
     /// <summary>PC 앞에서만 바꿀 수 있는 설정: 문을 여는 것 · 인증을 약하게 하는 것</summary>
     static readonly HashSet<string> LocalKeys = new() { "remote", "lan", "vpn", "wan", "upnp", "p2p", "port", "wanPort", "upnpPort", "openNets", "openCidrs", "openRole", "vpnRanges", "extraHosts", "confirmNear", "confirmFar", "askNew", "roots", "watch" };
-    static readonly string[] Keys = { "remote", "lan", "vpn", "wan", "upnp", "p2p", "port", "wanPort", "upnpPort", "hostName", "extraHosts", "vpnRanges", "openNets", "openCidrs", "openRole", "pinMinutes", "idleMinutes", "sessionHours", "confirmNear", "confirmFar", "askNew", "hideName", "roots", "protect", "watch" };
+    static readonly string[] Keys = { "remote", "lan", "vpn", "wan", "upnp", "p2p", "port", "wanPort", "upnpPort", "hostName", "extraHosts", "vpnRanges", "openNets", "openCidrs", "openRole", "pinMinutes", "idleMinutes", "sessionHours", "confirmNear", "confirmFar", "askNew", "hideName", "roots", "protect", "watch", "labs" };
 
     public static void Register(AddOp add)
     {
@@ -85,6 +85,8 @@ public static class HostOps
         add("peer.list", "peer", V, (c, a) => c.H.Peers.List(c.Role >= A), quiet: true); add("peer.look", "peer", A, (c, a) => c.H.Peers.Look(U.Cut(a.Str("text", ""), 2000)), local: true, quiet: true); add("peer.set", "peer", A, (c, a) => c.H.Peers.Set(a), local: true); add("peer.del", "peer", A, (c, a) => c.H.Peers.Del(a.Str("id")), local: true); add("peer.link", "peer", A, (c, a) => c.H.Peers.Link(a.Str("id"), a.Str("pin")), local: true); add("peer.unlink", "peer", A, (c, a) => c.H.Peers.Unlink(a.Str("id")), local: true);
         add("peer.wake", "peer", Role.Operate, (c, a) => c.H.Peers.Wake(a.Str("id"))); add("peer.check", "peer", V, (c, a) => c.H.Peers.Check(a.Str("id")), quiet: true); add("peer.open", "peer", A, (c, a) => c.H.Peers.Open(a.Str("id")), local: true, quiet: true);
         add("power.log", "power", V, (c, a) => c.H.PLog.State(Math.Clamp(a.Int("days", 30), 1, 366), c.Role >= Role.Operate), quiet: true);
+        add("power.days", "power", V, (c, a) => c.H.PLog.Calendar(Math.Clamp(a.Int("days", 92), 1, 400)), quiet: true);
+        add("fleet.run", "peer", Role.Operate, (c, a) => c.H.Fleet.Run(c, a), quiet: true); add("fleet.list", "peer", V, (c, a) => c.H.Fleet.List(c), quiet: true);
         add("host.firewall", "host", A, (c, a) => App.Win ? Win.WNet.FwSelf(App.Exe, a.Bool("on"), new[] { a.Int("port", 47600), a.Int("wanPort", 47601) }) : Lin.LNet.FwSelf(a.Bool("on"), a.Int("port", 47600)), local: true, elevate: true);
         add("host.service", "host", A, (c, a) =>
         {
@@ -109,6 +111,6 @@ public static class HostOps
     static Obj State(Ctx c)
     {
         var h = c.H; bool adm = c.Role >= Role.Admin; var o = new Obj("name", h.Cfg.ShownName, "version", App.Version, "service", App.AsService, "win", App.Win || App.Demo, "helper", h.Helper.Ready, "admin", Win.N.IsAdmin, "web", h.Web.State(), "sessions", h.Auth.Sessions().Count, "power", h.Power.State(), "agent", !App.Split || h.Pipe.Agent != null, "demo", App.Demo);
-        if (!adm) return o; var cf = h.Cfg.ToObj(); cf.Remove("alerts"); cf.Remove("ui"); cf.Remove("cert"); cf.Remove("now"); cf.Remove("auto"); cf.Remove("mem"); cf.Remove("prog"); o["config"] = cf; o["urls"] = Urls(h); o["addrs"] = App.Demo ? Demo.Addrs() : Addr.Mine(); o["remote"] = h.Remote.State(); o["devices"] = h.Cfg.Devices.Count; o["accounts"] = h.Cfg.Accounts.Count; o["fwOk"] = !App.Win || App.Demo || Win.WNet.FwSelfOk(); o["svcInstalled"] = App.Win && !App.Demo && Win.WService.Installed(); o["svcVersion"] = App.Win && !App.Demo ? Win.WService.InstalledVersion() : ""; o["data"] = c.Local ? App.DataDir : null; o["modules"] = Modules.All.Where(m => Modules.Here(m.Id)).Select(m => new Obj("id", m.Id, "ko", m.Ko, "en", m.En, "dko", m.DescKo, "den", m.DescEn, "on", h.Cfg.IsOn(m.Id))).ToList(); return o;
+        if (!adm) return o; var cf = h.Cfg.ToObj(); cf.Remove("alerts"); cf.Remove("ui"); cf.Remove("cert"); cf.Remove("now"); cf.Remove("auto"); cf.Remove("mem"); cf.Remove("prog"); cf.Remove("care"); o["config"] = cf; o["urls"] = Urls(h); o["addrs"] = App.Demo ? Demo.Addrs() : Addr.Mine(); o["remote"] = h.Remote.State(); o["devices"] = h.Cfg.Devices.Count; o["accounts"] = h.Cfg.Accounts.Count; o["fwOk"] = !App.Win || App.Demo || Win.WNet.FwSelfOk(); o["svcInstalled"] = App.Win && !App.Demo && Win.WService.Installed(); o["svcVersion"] = App.Win && !App.Demo ? Win.WService.InstalledVersion() : ""; o["data"] = c.Local ? App.DataDir : null; o["modules"] = Modules.All.Where(m => Modules.Here(m.Id)).Select(m => new Obj("id", m.Id, "ko", m.Ko, "en", m.En, "dko", m.DescKo, "den", m.DescEn, "on", h.Cfg.IsOn(m.Id))).ToList(); return o;
     }
 }

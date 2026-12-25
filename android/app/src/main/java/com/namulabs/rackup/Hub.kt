@@ -169,6 +169,7 @@ object Hub {
                 "now" -> p.nowTurn++
                 "prog" -> p.progTurn++
                 "auto" -> p.autoTurn++
+                "care" -> p.careTurn++
                 "mem" -> p.memTurn++
                 "host" -> io.launch { runCatching { fresh() } }
             }

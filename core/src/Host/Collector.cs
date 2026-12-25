@@ -33,7 +33,7 @@ public sealed class Collector : IDisposable
                 try
                 {
                     var s = St.Sample(); Last = s; if (U.Now - lastHist >= 10 || Viewers > 0) { _h.Hist?.Add(s); lastHist = U.Now; } Stats?.Invoke(s);
-                    if (ProcViewers > 0 && n % 2 == 0) ProcsTick?.Invoke(Procs()); _h.Alerts?.Tick(s); _h.Rules?.Look(s); n++;
+                    if (ProcViewers > 0 && n % 2 == 0) ProcsTick?.Invoke(Procs()); _h.Alerts?.Tick(s); _h.Rules?.Look(s); _h.Care?.Look(s); n++;
                 }
                 catch (Exception ex) { if (n++ % 60 == 0) Log.Write("collect: " + ex.Message); }
                 int wait = Viewers > 0 || ProcViewers > 0 ? 1000 : 15000; _wake.WaitOne(Math.Max(50, wait - (int)(Environment.TickCount64 - t0)));
@@ -76,6 +76,12 @@ public sealed class History : IDisposable
     void Put(int at, int n, long slot, float[] sum, int[] c)
     {
         if (_f == null) return; var b = new byte[Rec]; BitConverter.GetBytes((uint)slot).CopyTo(b, 0); for (int i = 0; i < 10; i++) BitConverter.GetBytes(c[i] > 0 ? sum[i] / c[i] : float.NaN).CopyTo(b, 4 + i * 4); try { _f.Position = Head + (at + slot % n) * (long)Rec; _f.Write(b); _f.Flush(); } catch { }
+    }
+    /// <summary>적힌 그대로의 값들 (오래된 것부터). qtr = 15분마다 1년치, 아니면 1분마다 7일치</summary>
+    public List<(long t, float[] v)> Points(long from, long to, bool qtr)
+    {
+        var r = new List<(long, float[])>(); int unit = qtr ? 900 : 60, n = qtr ? Qtr : Min, at = qtr ? Min : 0; if (_f == null) return r; var all = new byte[(long)n * Rec]; lock (_lk) { _f.Position = Head + at * (long)Rec; _f.ReadExactly(all); }
+        for (long slot = Math.Max(from / unit, to / unit - n + 1); slot <= to / unit; slot++) { int o = (int)(slot % n) * Rec; if (BitConverter.ToUInt32(all, o) != (uint)slot) continue; var v = new float[10]; for (int i = 0; i < 10; i++) v[i] = BitConverter.ToSingle(all, o + 4 + i * 4); r.Add((slot * unit, v)); } return r;
     }
     /// <summary>range: 10m · 1h · 6h · 24h · 7d · 30d · 1y → {t0, step, series:{키:[…]}} (최대 약 700점)</summary>
     public Obj Read(string range, List<string> keys)

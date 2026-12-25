@@ -87,6 +87,7 @@ fun PowerPage(p: Pc, back: (() -> Unit)?) {
                 days.forEach { d0 -> val sum = sg.filter { it.kind == "on" }.sumOf { (minOf(it.b, d0 + 86400) - maxOf(it.a, d0)).coerceAtLeast(0) }; val known = q.long("first") < d0 + 86400; Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Sub(Fmt.day(d0), Modifier.width(96.dp), 1); DayBar(d0, sg, lost, Fmt.day(d0) + " " + Fmt.dur(sum), Modifier.weight(1f)); Sub(if (!known) "-" else Fmt.dur(sum), Modifier.width(84.dp), 1) } }
                 FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(14.dp)) { listOf(l.accent to t("켜짐", "On"), l.accent.copy(alpha = .3f) to t("절전", "Asleep"), l.danger to t("갑자기 꺼짐", "Lost suddenly")).forEach { (c, n) -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Dot(c); Sub(n) } } }
             }
+            if (p.since("0.10.0")) PowerCal(p)
             NowSection(t("기록 (30일)", "Log (30 days)")) { if (e.isEmpty()) Sub(t("아직 기록이 없습니다.", "Nothing yet.")); val l = LocalLook.current; e.reversed().take(80).forEach { x -> Row(Modifier.padding(vertical = 5.dp), Arrangement.spacedBy(12.dp)) { Box(Modifier.padding(top = 5.dp)) { Dot(when (x.str("kind")) { "on", "wake" -> l.good; "lost" -> l.danger; else -> l.ctl }) }; Column { Body(x.str("text")); Sub(Fmt.at(x.long("t"))) } } } }
         } }
     }

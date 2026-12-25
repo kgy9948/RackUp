@@ -12,13 +12,14 @@ import { peers } from './pages/peers.js';
 import { now } from './pages/now.js';
 import { auto } from './pages/auto.js';
 import { memory } from './pages/mem.js';
+import { care } from './pages/care.js';
 
 const root = document.getElementById('app'), NT = window.NowTheme; const saveBoot = () => { try { localStorage.setItem('mn.web', JSON.stringify({ boot: LS.get('boot', '1') === '1', theme: /dark/.test(NT.current()) ? 'dark' : 'light' })); } catch { } };
 NT.init({ brand: '#2C7A2E', brandDark: '#3EAB40', lang }); NT.onChange(saveBoot); saveBoot(); addEventListener('pagehide', saveBoot);
 
 // [주소, 기능 이름, 그림, 그리기, 폰 아래 막대에 나옴, 필요한 역할]
 const PAGES = [
-  ['home', 'system', 'overview', home, 1], ['now', 'now', 'now', now], ['auto', 'auto', 'auto', auto], ['process', 'process', 'process', proc, 1], ['service', 'service', 'service', sys.services], ['memory', 'memory', 'memory', memory], [t('저장소와 파일', 'Storage')],
+  ['home', 'system', 'overview', home, 1], ['care', 'care', 'care', care], ['now', 'now', 'now', now], ['auto', 'auto', 'auto', auto], ['process', 'process', 'process', proc, 1], ['service', 'service', 'service', sys.services], ['memory', 'memory', 'memory', memory], [t('저장소와 파일', 'Storage')],
   ['storage', 'storage', 'storage', disk.storage, 1], ['file', 'file', 'file', disk.files], [t('네트워크', 'Network')], ['network', 'network', 'network', net.network], ['firewall', 'firewall', 'firewall', net.firewall], ['share', 'share', 'share', net.shares], [t('시스템', 'System')],
   ['startup', 'startup', 'startup', sys.startup], ['task', 'task', 'task', sys.tasks], ['update', 'update', 'update', sys.updates], ['app', 'app', 'app', sys.programs], ['event', 'event', 'event', sys.events, 0, 'operate'], ['hardware', 'hardware', 'hardware', sys.hardware], ['user', 'user', 'user', net.users, 0, 'operate'], ['power', 'power', 'power', sys.power], ['terminal', 'terminal', 'terminal', term, 0, 'admin'], ['RackUp'],
   ['peers', 'peer', 'peers', peers], ['alert', 'alert', 'alert', set.alerts, 1], ['log', 'log', 'log', set.logs, 0, 'admin'], ['devices', null, 'devices', set.devices, 0, 'admin'], ['settings', null, 'settings', set.settings],

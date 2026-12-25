@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.10.0 (2026-12-25) — 돌보기 · Care
+- **오늘의 PC**: 하루를 몇 줄로 봅니다. 켜져 있던 시간, 가장 바쁘고 뜨거웠던 때, 줄어든 공간, 갑자기 꺼진 앱. 한눈에 화면 맨 앞에도 나오고, 6일 전까지 넘겨 볼 수 있습니다
+- **바로 고침**: 멈춰 있는 서비스, 없는 파일을 켜려는 시작 프로그램처럼 확실한 것만 카드로 보여 줍니다. 무엇을 할지 먼저 보여 주고 그대로만 하며, 한 일은 되돌립니다. 지울 것을 고르는 일은 맡기지 않습니다
+- **전후 비교**: 무엇을 설치하기 전에 찍어 두면 프로그램 · 시작 프로그램 · 서비스 · 예약 작업 · 방화벽 · 드라이버 · 남은 공간 가운데 무엇이 달라졌는지 보입니다
+- **약속** (자동화): "C: 에 늘 20 GB 넘게"처럼 지키고 싶은 상태를 정하면 지켜지는지 보고, 깨지면 정한 일을 합니다. 파일을 지우거나 프로그램을 끝내는 일은 넣을 수 없고, 한 시간에 몇 번까지만 하며, 기록이 남고 되돌릴 수 있습니다
+- **여러 PC 한 번에** (다른 PC): 고른 PC 들에 같은 일을 하고 결과를 한 표로 봅니다. 다른 PC 에서는 이을 때 준 권한만큼만 됩니다. 폰에서도 됩니다
+- **켜짐 달력** (전원): 날마다 얼마나 켜져 있었는지, 갑자기 꺼진 날은 언제인지 달력으로 봅니다
+- **LABS · 고장 예보**: 남은 공간, 디스크, 온도의 흐름으로 앞일을 어림합니다. 추정이라 맞지 않을 수 있고, 무엇을 보고 셌는지 함께 적습니다. 일주일치가 모여야 보입니다
+- **LABS · 연습**: 규칙과 약속을 지난 기록에 대 보고 언제 움직였을지 셉니다. 아무 일도 하지 않습니다
+- 명령줄: `rackup today` · `fix` · `snap` · `promise`
+- 0.9.x 의 PC 나 폰과 그대로 이어집니다. 옛 판에 없는 화면은 나오지 않습니다
+
+---
+- **Today**: the day in a few lines. Hours on, the busiest and hottest moments, space lost, apps that crashed. It is also the first tile on the overview, and you can go back six days
+- **Quick fixes**: only clear cases, such as a stopped service or a startup entry whose file is gone. It shows what it will do, does exactly that, and can undo it. It never picks things to delete for you
+- **Before and after**: take a snapshot before you install something, then see what changed in programs, startup apps, services, tasks, firewall rules, drivers and free space
+- **Promises** (Automation): say what should always be true, such as "more than 20 GB free on C:". RackUp watches it and does what you chose when it is not. A promise cannot delete files or end programs, acts only so many times an hour, is logged and can be undone
+- **Several PCs at once** (Other PCs): one action on every PC you pick, with the results in one table. On other PCs it can only do what the link allows. Also on the phone
+- **Calendar** (Power): how long the PC was on each day, and the days it went off unexpectedly
+- **LABS · Early signs**: estimates from trends in free space, drives and temperature. They can be wrong, and each one says what it is based on. Needs a week of readings
+- **LABS · Rehearsal**: holds a rule or promise against past records to show when it would have acted. It does nothing
+- Command line: `rackup today`, `fix`, `snap`, `promise`
+- Works with PCs and phones on 0.9.x as before. Pages an older version does not have are hidden
+
 ## 0.9.5 (2026-12-25) — 첫 공개 · First public version
 - 누구나 받을 수 있는 첫 버전입니다. 설정 · 기록 · 연결한 기기는 그대로 이어집니다
 - **업데이트한 뒤 다시 켜기** (설정 › 업데이트, 폰 포함): 끄면 새 버전으로 바꾸기만 하고 앱을 다시 열지 않습니다. 폰이 막으면 알림으로 알려 드립니다

@@ -40,6 +40,10 @@ RackUp 은 PC 를 멀리서 관리하는 프로그램이라, 뚫리면 PC 를 �
 | **앱의 개인 정보** | 사용자 · 기기 · 파일 · 곡 이름, 주소, 기록은 그 PC 에서 허락하기 전에는 서버에서 빼고 보냄. 문제 묶음은 이름 · 메일 · 주소 · 토큰을 가림 |
 | **관리자 권한으로 앱 실행** | 관리 권한 도우미는 앱을 실행하지 않음. RackUp 자체가 관리자 권한으로 켜져 있으면 다른 앱을 아예 부르지 않음 (사용자 폴더의 파일이 관리자로 도는 길이 되므로) |
 | **이어 둔 PC** | 그 PC 가 만든 PIN 으로만 잇고, 등록한 인증서 지문이 다르면 말을 걸지 않음. 토큰은 이 PC 의 키로 잠가 둠. 이 PC 를 거쳐 다른 PC 의 앱을 다루는 것은 관리자이면서 앱 권한이 있는 접속만 |
+| **바로 고침으로 속이기** | 카드의 일은 모두 이미 있는 일을 부른 사람의 권한으로 다시 지남(역할 · 꺼 둔 기능 · 보호 목록 · 확인). 보여 준 것과 하려는 것이 달라졌으면 하지 않음. 한 시간에 12번까지. 지우거나 끝내는 카드는 없음 |
+| **약속으로 몰래 시키기** | 만드는 데 '자동화' 허락이 있어야 하고, 규칙보다 할 수 있는 일이 적음: 알리기, 찌꺼기 세기, 메모리 비우기, 서비스 · 앱 켜기, 프로그램 얌전하게. 끝내기 · 끄기 · 지우기는 저장되지 않음. 약속마다 한 시간에 몇 번까지, 여섯 번 해도 그대로면 쉼. 기록과 되돌리기 |
+| **여러 PC 한 번에** | 관리자이면서 앱 권한이 있는 접속만. 할 일은 정해진 목록뿐이고, 다른 PC 에서는 이을 때 준 권한만큼만 됨. 끄기 · 다시 시작은 1분 뒤에 하고 취소할 수 있음 |
+| **오늘 · 전후 비교로 꺼 둔 기능 엿보기** | 꺼 둔 기능과 역할이 모자란 내용은 줄 · 카드 · 비교에서 서버가 뺌. 찍어 둔 것과 날마다 적은 숫자는 그 PC 안에만 있고 파일 내용은 없음 |
 | **흔적 지우기** | 감사 기록은 앞 줄의 해시를 이어 적어 중간을 고치면 표시됨. 암호 · PIN 은 적지 않음 |
 
 ## 막지 못하는 것
@@ -65,5 +69,7 @@ RackUp 은 PC 를 멀리서 관리하는 프로그램이라, 뚫리면 PC 를 �
 Everything reachable from outside is off until the user turns it on at the PC itself: remote access, the internet door, UPnP, connection codes, the terminal, the Windows service and the firewall rule. The web server listens on 127.0.0.1 only. Sign-in uses single-use PINs bound to an approval, optional passwords (PBKDF2, TOTP), growing lockouts, and tokens stored as hashes. Pages are protected against CSRF, cross-site requests and DNS rebinding, and the app pins the certificate fingerprint. Running commands (terminal, new programs, new tasks) needs its own permission, which can only be granted at the PC. The elevated helper accepts a fixed list of actions, checks who is calling, and turns off after 30 idle minutes. Controlling other Now apps needs its own per-device permission given at the PC; only fixed actions with fixed arguments are run, without a shell and never with admin rights, and private details are removed unless allowed on that PC. Only the RackUp window on this PC downloads new versions, from the official GitHub releases, and checks size and SHA-256 first; no web page, remote device or rule can start that. Rules, scenes and automatic memory clean-up have a permission of their own, also given only at the PC; their steps come from a fixed list without paths or commands, they start switched off, stop after a set number of runs per hour, and do not keep admin rights alive.
 
 **Programs (0.9.3):** acting on whole programs is its own permission given at the PC, standing settings also need the automation permission. Windows core, RackUp itself and the protected list are refused twice, a change is only made when the old value could be read, and CPU limits are lifted when RackUp ends. Blocking goes by file name: it is a habit aid, not a security feature.
+
+**Care (0.10.0):** a quick fix runs existing actions again with the caller's own rights, only as shown, at most 12 an hour. Promises need the automation permission and cannot delete, end or close anything. Acting on several PCs needs an admin connection with the app permission, and each PC still applies its own. Content of features that are off is removed on the server.
 
 **Not covered:** malware already running as the same user (it can drive the command line, and borrow admin rights while they are on), everyone on a network where open access is enabled, reverse proxies or tunnels that make outside traffic look local, a lost device that may run commands, rules left behind by a device you removed, and deletion of the whole audit log by someone who controls the PC.

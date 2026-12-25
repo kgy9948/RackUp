@@ -117,6 +117,10 @@ public sealed class Config
     public Obj Mem = new();
     /// <summary>프로그램: 늘 지킬 것 · 지켜볼 것 · 쓴 양 적기</summary>
     public Obj Prog = new();
+    /// <summary>약속(스스로 지키는 한도) · 하루 한 번 저절로 찍기</summary>
+    public Obj Care = new();
+    /// <summary>실험 기능 (처음에는 모두 꺼짐)</summary>
+    public Obj Labs = new();
     public bool HideName;
 
     public readonly List<Device> Devices = new();
@@ -174,10 +178,11 @@ public sealed class Config
         if (o.Sub("cert") is { } ce) Cert = ce;
         if (o.Sub("now") is { } nw) Now = NowApps.Clean(nw);
         if (o.Sub("auto") is { } au) Auto = Rules.Clean(au); if (o.Sub("mem") is { } mm) Mem = MemAuto.Clean(mm); if (o.Sub("prog") is { } pg) Prog = Progs.Clean(pg);
+        if (o.Sub("care") is { } ca) Care = RackUp.Care.Clean(ca); if (o.Sub("labs") is { } lb) Labs = new Obj("forecast", lb.Bool("forecast"), "rehearse", lb.Bool("rehearse"));
     }
     public Obj ToObj() => new("port", Port, "wanPort", WanPort, "upnpPort", UpnpPort, "remote", Remote, "lan", Lan, "vpn", Vpn, "wan", Wan, "upnp", Upnp, "p2p", P2p, "hostName", HostName,
         "extraHosts", ExtraHosts, "vpnRanges", VpnRanges, "openNets", OpenNets, "openCidrs", OpenCidrs, "openRole", OpenRole.Key(), "pinMinutes", PinMinutes, "idleMinutes", IdleMinutes, "sessionHours", SessionHours,
-        "confirmNear", ConfirmNear, "confirmFar", ConfirmFar, "askNew", AskNew, "watch", WatchOk, "hideName", HideName, "off", Off.ToList(), "roots", Roots, "protect", Protect, "alerts", Alerts, "ui", Ui, "cert", Cert, "now", Now, "auto", Auto, "mem", Mem, "prog", Prog);
+        "confirmNear", ConfirmNear, "confirmFar", ConfirmFar, "askNew", AskNew, "watch", WatchOk, "hideName", HideName, "off", Off.ToList(), "roots", Roots, "protect", Protect, "alerts", Alerts, "ui", Ui, "cert", Cert, "now", Now, "auto", Auto, "mem", Mem, "prog", Prog, "care", Care, "labs", Labs);
 
     public void Save()
     {

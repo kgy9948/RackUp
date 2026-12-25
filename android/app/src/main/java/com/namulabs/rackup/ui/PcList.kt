@@ -22,8 +22,9 @@ import kotlinx.coroutines.*
 
 @Composable
 fun PcList() {
+    var fleet by remember { mutableStateOf(false) }; if (fleet) FleetSheet { fleet = false }
     val l = Hub.pcs.sortedWith(compareBy({ it.seen.st != St.ON }, { it.name.lowercase() })); val on = l.count { it.on }
-    NowPage(t("내 PC", "My PCs"), if (l.isEmpty()) null else t("${l.size}대 가운데 ${on}대 켜짐", "$on of ${l.size} on"), actions = { if (l.isNotEmpty()) NowBtn(t("PC 더하기", "Add a PC"), icon = Icons.Outlined.Add) { Ui.pair = PairStart() } }, full = true) {
+    NowPage(t("내 PC", "My PCs"), if (l.isEmpty()) null else t("${l.size}대 가운데 ${on}대 켜짐", "$on of ${l.size} on"), actions = { if (l.size > 1) IconBtn(Icons.Outlined.Checklist, t("여러 PC 한 번에", "Several PCs at once")) { fleet = true }; if (l.isNotEmpty()) NowBtn(t("PC 더하기", "Add a PC"), icon = Icons.Outlined.Add) { Ui.pair = PairStart() } }, full = true) {
         if (l.isEmpty()) Column(Modifier.nowColumn().padding(16.dp), Arrangement.spacedBy(12.dp)) { NowBox { Body(t("아직 연결한 PC 가 없습니다", "No PC yet"), bold = true); Body(t("PC 의 RackUp 에서 '기기와 접속'을 열고 PIN 을 만들면 QR 이 나옵니다. 그 QR 을 비추면 바로 연결됩니다.", "In RackUp on the PC, open “Devices and sessions” and make a PIN. Scan the QR it shows to connect.")); Spacer(Modifier.height(6.dp)); NowBtn(t("PC 연결하기", "Connect a PC"), kind = Kind.FILL, icon = Icons.Outlined.Add) { Ui.pair = PairStart() } } }
         else LazyVerticalGrid(GridCells.Adaptive(320.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 6.dp, 16.dp, 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { items(l, key = { it.id }) { PcCard(it) } }
     }

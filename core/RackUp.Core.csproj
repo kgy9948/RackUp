@@ -9,7 +9,7 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>rackup</AssemblyName>
     <RootNamespace>RackUp</RootNamespace>
-    <Version>0.9.5</Version>
+    <Version>0.10.0</Version>
     <Product>RackUp</Product>
     <Company>NAMU.LABS</Company>
     <Description>RackUp host</Description>

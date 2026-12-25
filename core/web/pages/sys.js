@@ -3,7 +3,7 @@ import { t, h, fill, icon, btn, op, busy, table, search, bar2, sheet, kv, tag, s
 import { select, toggle, danger, dialog, field, can, when, ago, dur, pct, toast, seg, ask } from '../core.js';
 import { timeChart, stack, legend, bar } from '../charts.js';
 import { feed } from './home.js';
-import { powerLog } from './peers.js';
+import { powerLog, calendar } from './peers.js';
 
 const START = { auto: t('자동', 'Automatic'), delayed: t('자동 (늦게)', 'Automatic (delayed)'), manual: t('필요할 때', 'Manual'), disabled: t('쓰지 않음', 'Disabled'), boot: t('부팅 때', 'Boot'), system: t('시스템', 'System') };
 const STATE = { running: t('실행 중', 'Running'), stopped: t('멈춤', 'Stopped'), paused: t('일시 멈춤', 'Paused'), starting: t('켜는 중', 'Starting'), stopping: t('끄는 중', 'Stopping'), failed: t('실패', 'Failed') };
@@ -61,7 +61,7 @@ export function hardware(pg) {
 }
 
 export function power(pg, sub) {
-  pg.frame(t('전원', 'Power')); tabs(pg, 'power', [['act', t('전원', 'Power')], ['log', t('켜짐 · 꺼짐 기록', 'On and off history')]], sub, (k, p) => k === 'log' ? powerLog(p) : powerAct(p));
+  pg.frame(t('전원', 'Power')); tabs(pg, 'power', [['act', t('전원', 'Power')], ['log', t('켜짐 · 꺼짐 기록', 'On and off history')], ['cal', t('켜짐 달력', 'Calendar')]], sub, (k, p) => k === 'log' ? powerLog(p) : k === 'cal' ? calendar(p) : powerAct(p));
 }
 function powerAct(pg) {
   const A = { shutdown: [t('끄기', 'Shut down'), 'power', t('열린 프로그램을 모두 닫고 PC 를 끕니다. 원격으로는 다시 켤 수 없을 수 있습니다.', 'Closes everything and turns the PC off. You may not be able to turn it on remotely.')], restart: [t('다시 시작', 'Restart'), 'update', t('열린 프로그램을 모두 닫고 다시 켭니다.', 'Closes everything and starts again.')], sleep: [t('절전', 'Sleep'), 'eye', t('깨우기 전까지 연결이 끊깁니다.', 'You will be disconnected until it wakes.')], hibernate: [t('최대 절전', 'Hibernate'), 'storage', t('지금 상태를 디스크에 두고 끕니다.', 'Saves the current state to disk and turns off.')], lock: [t('잠금', 'Lock'), 'lock', t('화면을 잠급니다. 프로그램은 계속 돌아갑니다.', 'Locks the screen. Programs keep running.')], signout: [t('로그아웃', 'Sign out'), 'user', t('사용자의 프로그램을 모두 닫습니다.', 'Closes all programs of the user.')] }; let left = 0, timer;

@@ -1,6 +1,6 @@
 # RackUp API
 
-For clients of a RackUp PC: the web page, the RackUp window, the Android app, other RackUp PCs. Version 0.9.x.
+For clients of a RackUp PC: the web page, the RackUp window, the Android app, other RackUp PCs. Version 0.10.x (answers of 0.9.x stay as they were).
 **Promise:** names, arguments and answer fields listed here stay. New fields, new actions and new `ev` kinds may appear at any time, so ignore what you do not know. An unknown action answers `no_op` (that PC is older): hide the function.
 The list of actions is written by `tests/api_doc.py` from the source and from real answers of the demo host (`rackup host --demo`), which is also the best thing to develop against: it changes nothing on the PC.
 
@@ -27,6 +27,8 @@ Answers: `{"ok":true, …}` or `{"ok":false, "code":"…", "error":"text to show
 | `forbidden` | 403 | this connection lacks the role or permission |
 | `local_only` | 403 | only possible at the PC itself |
 | `module_off` | 403 | feature is switched off on the PC |
+| `labs_off` | 400 | an experiment that is not turned on at the PC: hide it |
+| `changed` | 400 | what was shown is no longer what would be done: load the list again |
 | `net` | 403 | this device may not connect from this network |
 | `need_admin` | 400 | the PC's user has to turn on "admin rights" in RackUp |
 | `no_user` | 400 | runs as a service and nobody is signed in on the PC |
@@ -76,6 +78,25 @@ Sample shapes come from the demo; `null` stands for "often empty".
   → `{t:int, cpu:{pct:num, cores:[num], mhz:int, temp:int}, mem:{total:int, used:int, avail:int, pct:num, commit:int, commitMax:int, cache:int, paged:int, nonpaged:int}, gpu:[{name:text, pct:num, memUsed:int, memTotal:int, temp:int, fan:int, watt:int, mhz:int}], disk:{read:int, write:int, list:[{id:text, vols:text, read:int, write:int, busy:num}]}, net:{rx:int, tx:int, list:[{name:text, rx:int, tx:int, main:bool, speed:int}]}, procs:int, threads:int, handles:int, uptime:int}`
 - **`sys.history`** (view) `{range:10m|1h|6h|24h|7d|30d|1y, keys:[text]}`: graph data, up to 700 points per key, `null` = no data. Keys: cpu mem gpu vram (%), diskR diskW netR netW (bytes/s), cpuT gpuT (°C)
   → `{t0:int, step:int, series:{cpu:[num], mem:[num]}}`
+
+### care
+- **`care.today`** (view) `{back:int}`: one day in a few lines, ready to show. `back` = days ago, 0 to 6. `lines[].level`: good info warn bad, `page` = page of the web app. Lines of features that are off, or need a higher role, are left out. Since 0.10.0, like everything in this block
+  → `{t:int, day:text, back:int, level:text, head:text, lines:[{id:text, level:text, text:text, page:text}], forecast:bool}`
+- **`care.log`** (view) `{max:int}`: what quick fixes and promises did, newest first. `undo:true` = `fix.undo` works for it
+  → `[{id:text, t:int, kind:text, title:text, who:text, ok:bool, did:[text], undo:bool}]`
+- **`fix.list`** (view): clear problems that can be fixed at once. `will` = exactly what would be done, `undo` = how it is put back. With `page` there is nothing to press: the person chooses there (nothing is deleted or ended by a fix)
+  → `{items:[{id:text, level:text, title:text, why:text, will:[text], undo:text, page:null, seen:text, can:bool, admin:bool, hidden:bool}], hidden:[], reading:bool, perHour:int, log:[]}`
+- **`fix.do`** (operate · danger) `{id:text!, seen:text}`: does what `will` said. Send `seen` from the list: if it would now do something else, the answer is `changed`. At most 12 an hour (`busy`). Each step is checked again with this connection's role
+  → `{ok:bool, act:{id:text, t:int, kind:text, title:text, who:text, ok:bool, did:[text], undo:bool}}`
+- **`fix.undo`** (operate · danger) `{id:text!}`: undoes an entry of `care.log` or of `promise.list` (`last`). Program and app steps also need **progs** or **apps**
+- **`fix.hide`** (operate) `{id:text!, on:bool}`: takes a problem off the list, `on:false` puts it back
+- **`snap.list`** (view): snapshots for before and after
+  → `{items:[{id:text, name:text, t:int, auto:bool, who:text, count:int}], daily:bool, canDaily:bool}`
+- **`snap.take`** (operate) `{name:text}`: records installed programs, startup apps, services, tasks, firewall rules, drivers and free space. Takes a few seconds. Keeps 20
+- **`snap.diff`** (operate) `{a:text!, b:text}`: what changed between two snapshots. Without `b`: compared with now. Groups of features that are off are left out (`off` = how many)
+- **`snap.del`** (operate · danger) `{id:text!}`: deletes a snapshot
+- **`snap.daily`** (admin) `{on:bool}`: needs **auto**. One snapshot a day by itself, keeps 7
+- **`care.forecast`** (view): LABS (`labs_off` until turned on at `host.set` `labs`). Estimates from daily readings: always show them as estimates, with `basis`. `sure`: low mid high. Empty until `need` days exist
 
 ### process
 - **`proc.list`** (view): all processes. `cpu` is % of the whole PC, `mem` private working set, `sys:true` = Windows core, cannot be touched. For a list on screen use the live `procs` event
@@ -251,12 +272,12 @@ Sample shapes come from the demo; `null` stands for "often empty".
 
 ### log
 - **`log.audit`** (admin) `{max:int, find}`: who did what. `broken` > 0 = the log was altered
-  → `{items:[{t:int, who:text, ip:text, net:text, act:text, target:text, ok:bool, h:text, note:text}], broken:int}`
+  → `{items:[{t:int, who:text, ip:text, net:text, act:text, target:text, ok:bool, h:text}], broken:int}`
 - **`log.app`** (admin) `{max:int}`: RackUp's own log
 
 ### now
 - **`now.list`** (view) `{wait:bool, fresh:bool, brief:bool}`: Now apps on the PC. `can` = this connection may control them, `line` = one line of state, `fields[].hidden` = private, shown only if that PC allows it, `acts` = what fits right now, `ctl` = basic controls, `err` = last error. `wait:true` asks every app first (slow, up to 30 s); without it the known state comes at once and newer state is announced by the `now` event
-  → `{apps:[{id:text, name:text, sub:text, color:text, ver:text, run:bool, since:int, cpu:int, mem:int, io:int, conns:int, auto:{on:bool, can:bool}, src:text, at:int, latest:null, update:bool, admin:bool, dir:text, line:null, wait:bool, fields:[], acts:[{id:text, label:text, danger:bool, ask:null, hint:null, group:null, job:bool}], ctl:{start:bool, open:bool, quit:bool, ask:null, kill:bool, why:null}, err:{t:int, text:text}}], can:bool, priv:bool, why:null, elevated:bool, launcher:bool, checked:int, other:[], rest:[{id:text, name:text, sub:text}], watch:[], extra:[], privOn:bool}`
+  → `{apps:[{id:text, name:text, sub:text, color:text, ver:text, run:bool, since:int, cpu:num, mem:int, io:int, conns:int, auto:{on:bool, can:bool}, src:text, at:int, latest:null, update:bool, admin:bool, dir:text, line:null, wait:bool, fields:[], acts:[], ctl:{start:bool, open:bool, quit:bool, ask:null, kill:bool, why:null}, err:{t:int, text:text}}], can:bool, priv:bool, why:null, elevated:bool, launcher:bool, checked:int, other:[], rest:[{id:text, name:text, sub:text}], watch:[], extra:[], privOn:bool}`
 - **`now.icons`** (view): 96 px PNG as data URLs, one per app id: `{<id>:text}`
 - **`now.events`** (view) `{days:int, id, max:int}`: history. `kind`: start stop crash act field
   → `[{t:int, id:text, name:text, kind:text, text:text}]`
@@ -271,14 +292,14 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`now.install`** (admin) `{id:text!}`: job through NowDock, needs apps + confirm
 - **`now.remove`** (admin) `{id:text!}`: job through NowDock, needs apps + confirm
 - **`now.fleet`** (view): this PC (`pc:""`) and the PCs linked to it
-  → `[{apps:[{id:text, name:text, sub:text, color:text, ver:text, run:bool, since:int, cpu:int, mem:int, io:int, conns:int, auto:{on:bool, can:bool}, src:text, at:int, latest:null, update:bool, admin:bool, dir:text, line:text, wait:bool, fields:[{id:text, label:text, text:text, priv:bool}], acts:[{id:text, label:text, danger:bool, ask:null, hint:null, group:null, job:bool}], ctl:{start:bool, open:bool, quit:bool, ask:null, kill:bool, why:null}, err:{t:int, text:text}}], can:bool, priv:bool, why:null, elevated:bool, launcher:bool, checked:int, pc:text, name:text}]`
+  → `[{apps:[{id:text, name:text, sub:text, color:text, ver:text, run:bool, since:int, cpu:num, mem:int, io:int, conns:int, auto:{on:bool, can:bool}, src:text, at:int, latest:null, update:bool, admin:bool, dir:text, line:text, wait:bool, fields:[{id:text, label:text, text:text, v:int}], acts:[{id:text, label:text, danger:bool, ask:text, hint:null, group:null, job:bool}], ctl:{start:bool, open:bool, quit:bool, ask:null, kill:bool, why:null}, err:{t:int, text:text}}], can:bool, priv:bool, why:null, elevated:bool, launcher:bool, checked:int, pc:text, name:text}]`
 - **`now.far`** (operate) `{pc:text!, id:text!, act:text!}`: act on a linked PC through this one. Needs admin + apps
 
 ### auto
 - **`auto.list`** (view): scenes and rules. `can` = may make them, `run` = may run scenes. `last` of a scene: `end:0` = still running, `steps[].state` = wait run ok same bad skip, `undo` > 0 = can be undone. `rest` of a rule = paused until
-  → `{can:bool, run:bool, on:bool, scenes:[{id:text, name:text, pin:bool, stop:bool, steps:[{do:text, pc:text, app:text, act:text, say:text, danger:bool, level:text}]}], rules:[{id:text, name:text, on:bool, when:{on:text, app:text, crash:bool}, say:text, max:int, tries:int, steps:[{do:text, pc:text, app:text, act:text, say:text, danger:bool, text:text}], last:{t:int, ok:bool, test:null}}]}`
+  → `{can:bool, run:bool, on:bool, rehearse:bool, scenes:[{id:text, name:text, pin:bool, stop:bool, steps:[{do:text, pc:text, app:text, act:text, say:text, danger:bool, level:text}]}], rules:[{id:text, name:text, on:bool, when:{on:text, app:text, crash:bool}, say:text, max:int, tries:int, steps:[{do:text, pc:text, app:text, act:text, say:text, danger:bool, text:text}], last:{t:int, ok:bool, test:null}}]}`
 - **`auto.choices`** (admin): needs **auto**. Everything the editor offers: PCs, their apps with `acts:[{id, label, danger, undo}]` and `fields:[{id, label, as, opts:[{v, label}]}]`
-  → `{pcs:[{pc:text, name:text, state:text, can:bool, apps:[{id:text, name:text, acts:[{…}], fields:[]}]}], peers:[{id:text, name:text, wake:bool}], helper:bool}`
+  → `{pcs:[{pc:text, name:text, state:text, can:bool, apps:[{id:text, name:text, acts:[{…}], fields:[{…}]}]}], peers:[{id:text, name:text, wake:bool}], helper:bool}`
 - **`auto.log`** (view) `{max:int}`: what ran, newest first. `kind`: scene undo rule rest
   → `[{t:int, kind:text, id:text, name:text, why:text, ok:bool, steps:[{say:text, state:text, try:int}]}]`
 - **`scene.set`** (admin) `{id, name, pin:bool, stop:bool, steps:[{do:app, pc:text, app:id, act:id} | {do:prog, name:text (file name), act:end|suspend|resume|eco.on|eco.off|priority|cpu, level, pct} | {do:mem, level} | {do:svc, name, act:start|restart} | {do:wake, pc} | {do:wait, secs} | {do:notify, text}]}`: needs **auto** (and **apps** for app steps, **progs** for program steps), `confirm:true`. Without `id` a new one
@@ -290,10 +311,16 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`rule.del`** (admin) `{id:text!}`: needs **auto**
 - **`rule.on`** (admin) `{id:text!, on:bool}`: on needs **auto** + `confirm:true`; off needs only admin
 - **`rule.test`** (admin) `{id:text!, wait:bool}`: needs **auto**. Really runs the steps once
+- **`promise.list`** (view): states to be kept. `ok`: true kept, false broken, null not measured. `since`, `now` (text), `last` = the last thing it did (`fix.undo` with `last.id`)
+  → `{can:bool, on:bool, rehearse:bool, items:[{id:text, name:text, on:bool, kind:text, max:int, steps:[{do:text, say:text, text:text}], vol:text, gb:int, say:text, ok:bool, since:int, at:int, now:text, broke30:int, c:int, mins:int, svc:text, rest:int, days:int}]}`
+- **`promise.set`** (admin) `{id:text, name:text, on:bool, kind:disk|temp|mem|proc|svc|up, vol, gb, c, pct, mins, exe, svc, days, max:int, steps:[…]!}`: needs **auto**; steps on programs or apps also **progs** or **apps**. Steps: notify, scan (measures junk, deletes nothing), mem, svc start, app start, prog eco.on / priority / cpu. Anything that ends, closes or deletes is refused
+- **`promise.del`** (admin) `{id:text!}`: needs **auto**
+- **`promise.on`** (admin) `{id:text!, on:bool}`: turning on needs **auto**, turning off only admin
+- **`auto.rehearse`** (admin) `{id:text | promise:text}`: LABS. Holds a rule or a promise against past records: `act` = times it would have acted, `rest` = held back by the hourly limit. Does nothing. `can:false` = nothing is recorded for that trigger (`why`)
 
 ### host
 - **`host.state`** (view): the RackUp on that PC. View and operate get the first part only; `config`, `urls`, `modules` and so on are for admin
-  → `{name:text, version:text, service:bool, win:bool, helper:bool, admin:bool, web:{on:bool, error:text, port:int, fp:text, conns:int, certFrom:text, certTo:text, certSelf:bool}, sessions:int, power:{act:null, at:int, left:int, acts:[text]}, agent:bool, demo:bool, config:{port:int, wanPort:int, upnpPort:int, remote:bool, lan:bool, vpn:bool, wan:bool, upnp:bool, p2p:bool, hostName:text, extraHosts:[], vpnRanges:[], openNets:[], openCidrs:[], openRole:text, pinMinutes:int, idleMinutes:int, sessionHours:int, confirmNear:text, confirmFar:text, askNew:bool, watch:bool, hideName:bool, off:[text], roots:[{path:text, write:bool}], protect:[]}, urls:[text], addrs:[{ip:text, v6:bool, net:text, nic:text, main:bool}], remote:{upnp:text, upnpNote:text, external:text, p2p:bool, p2pReady:bool, p2pError:text, p2pLinks:[], tailscale:bool, tailscaleIp:text}, devices:int, accounts:int, fwOk:bool, svcInstalled:bool, svcVersion:text, data:text, modules:[{id:text, ko:text, en:text, dko:text, den:text, on:bool}]}`
+  → `{name:text, version:text, service:bool, win:bool, helper:bool, admin:bool, web:{on:bool, error:text, port:int, fp:text, conns:int, certFrom:text, certTo:text, certSelf:bool}, sessions:int, power:{act:null, at:int, left:int, acts:[text]}, agent:bool, demo:bool, config:{port:int, wanPort:int, upnpPort:int, remote:bool, lan:bool, vpn:bool, wan:bool, upnp:bool, p2p:bool, hostName:text, extraHosts:[], vpnRanges:[], openNets:[], openCidrs:[], openRole:text, pinMinutes:int, idleMinutes:int, sessionHours:int, confirmNear:text, confirmFar:text, askNew:bool, watch:bool, hideName:bool, off:[text], roots:[{path:text, write:bool}], protect:[], labs:{}}, urls:[text], addrs:[{ip:text, v6:bool, net:text, nic:text, main:bool}], remote:{upnp:text, upnpNote:text, external:text, p2p:bool, p2pReady:bool, p2pError:text, p2pLinks:[], tailscale:bool, tailscaleIp:text}, devices:int, accounts:int, fwOk:bool, svcInstalled:bool, svcVersion:text, data:text, modules:[{id:text, ko:text, en:text, dko:text, den:text, on:bool}]}`
 - **`host.set`** (admin) `{any key of host.state.config}`: only the keys you send. Connection and sign-in keys only at the PC (error `local_only`)
 - **`host.module`** (admin) `{id, on:bool}`: feature off (admin) or on again (only at the PC)
 - **`host.ui`** (view) `{set:{}}`: this device's own small settings, kept on the PC (max 8 KB). Without `set` just reads
@@ -348,6 +375,14 @@ Sample shapes come from the demo; `null` stands for "often empty".
 ### power
 - **`power.log`** (view) `{days:int}`: when the PC went on and off. `kind`: on restart off sleep wake lost … `text` is ready to show. `lost` = went off without notice
   → `{boot:int, now:int, source:text, going:null, days:int, first:int, up:num, up30:num, lost30:int, entries:[{t:int, kind:text, by:text, down:int, text:text, hib:bool, why:text, fast:bool, after:text, act:text, who:text, approx:bool, known:bool, code:text}]}`
+- **`power.days`** (view) `{days:int}`: seconds on, asleep, off and unknown for every day, oldest first; `usualOn` and `usualOff` are the usual times (null when unclear)
+  → `{now:int, days:[{d:text, t:int, len:int, on:int, sleep:int, off:int, none:int, boots:int, lost:int}], known:int, avg:int, lost:int, usualOn:null, usualOff:null}`
+
+### peer
+- **`fleet.run`** (operate) `{do:text!, pcs:[text]!, name:text}`: one action on several PCs, `""` = this one. Needs admin + **apps** here; on a linked PC only what the link allows. `rows[].state`: ok same off bad. Restart and shutdown wait one minute and can be cancelled (`undo`)
+  → `{do:text, t:int, rows:[{pc:text, name:text, state:text, level:text, text:text, ms:int}], undo:null}`
+- **`fleet.list`** (view): PCs and actions for `fleet.run`
+  → `{can:bool, acts:[{id:text, name:text, safe:bool}], pcs:[{id:text, name:text, state:text, linked:bool, me:bool, sure:bool, wake:bool}]}`
 
 ### host
 - **`host.firewall`** (admin · local) `{on:bool, port:int, wanPort:int}`: rule for RackUp's own ports

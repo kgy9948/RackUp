@@ -26,8 +26,9 @@ fun AutoPage(p: Pc, back: (() -> Unit)?) {
     var tab by rememberSaveable { mutableStateOf("scene") }; var running by remember { mutableStateOf(false) }; val s = rememberLoad(p, tick = p.autoTurn, every = if (running) 1500 else 0) { Hub.askObj(p, "auto.list") }; var edit by remember { mutableStateOf<Edit?>(null) }; val e = edit
     if (e != null) { Editor(p, e, s.value?.objs("scenes").orEmpty()) { edit = null; s.again() }; return }
     NowPage(t("장면과 규칙", "Scenes and rules"), p.name, back, full = true) {
-        Row(Modifier.nowColumn().padding(horizontal = 16.dp)) { NowChips(listOf("scene" to t("장면", "Scenes"), "rule" to t("규칙", "Rules"), "log" to t("기록", "History")), tab) { tab = it } }
+        Row(Modifier.nowColumn().padding(horizontal = 16.dp)) { NowChips(listOfNotNull("scene" to t("장면", "Scenes"), "rule" to t("규칙", "Rules"), if (p.since("0.10.0")) "keep" to t("약속", "Promises") else null, "log" to t("기록", "History")), tab) { tab = it } }
         if (tab == "log") { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).nowColumn().padding(16.dp)) { Logs(p) }; return@NowPage }
+        if (tab == "keep") { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).nowColumn().padding(16.dp), Arrangement.spacedBy(12.dp)) { Keeps(p) }; return@NowPage }
         Loaded(s) { o -> val can = o.yes("can"); running = o.objs("scenes").any { x -> x.optJSONObject("last")?.let { it.long("end") == 0L && it.long("t") > 0 } == true }
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).nowColumn().padding(16.dp), Arrangement.spacedBy(12.dp)) {
                 if (tab == "scene") { val l = o.objs("scenes"); Sub(t("여러 일을 한 번에 차례대로 합니다.", "Does several things in a row with one tap.")); if (!o.yes("run")) NoRight(t("Now 앱", "Now apps")); if (l.isEmpty()) NowEmpty(t("아직 장면이 없습니다.", "No scenes yet.")); l.forEach { SceneCard(p, it, o.yes("run"), can) { edit = Edit(false, copy(it)) } }; if (can) NowBtn(t("장면 만들기", "New scene"), icon = Icons.Outlined.Add) { edit = Edit(false, obj("name" to "", "pin" to true, "stop" to false, "steps" to emptyList<Any>())) } }
@@ -56,7 +57,7 @@ private fun RuleCard(p: Pc, x: JSONObject, can: Boolean, edit: () -> Unit) = Now
 @Composable
 private fun Logs(p: Pc) { val s = rememberLoad(p, tick = p.autoTurn) { Hub.askList(p, "auto.log", obj("max" to 50)) }
     Loaded(s) { l -> if (l.isEmpty()) NowEmpty(t("아직 한 일이 없습니다.", "Nothing has run yet.")) else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { l.forEach { x -> NowBox(pad = 14.dp) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Dot(if (x.yes("ok")) LocalLook.current.good else LocalLook.current.danger); Body(x.str("name"), Modifier.weight(1f), true); Sub(Fmt.at(x.long("t"))) }
-        Sub(when (x.str("kind")) { "scene" -> t("장면", "Scene"); "undo" -> t("되돌리기", "Undo"); "rest" -> t("너무 잦아 쉼", "Paused: too often"); else -> t("규칙", "Rule") } + " · " + x.str("why")); x.objs("steps").forEach { q -> Sub("· " + q.str("say") + " · " + stepState(q.str("state")) + (if (q.int("try") > 1) t(" (${q.int("try")}번째에)", " (try ${q.int("try")})") else "") + q.str("note").let { if (it.isEmpty()) "" else " · $it" }) } } } } } }
+        Sub(when (x.str("kind")) { "scene" -> t("장면", "Scene"); "undo" -> t("되돌리기", "Undo"); "rest" -> t("너무 잦아 쉼", "Paused: too often"); "promise" -> t("약속", "Promise"); else -> t("규칙", "Rule") } + " · " + x.str("why")); x.objs("steps").forEach { q -> Sub("· " + q.str("say") + " · " + stepState(q.str("state")) + (if (q.int("try") > 1) t(" (${q.int("try")}번째에)", " (try ${q.int("try")})") else "") + q.str("note").let { if (it.isEmpty()) "" else " · $it" }) } } } } } }
 
 // ── 만들고 고치기 ──
 private class Opt(val v: String, val name: String)

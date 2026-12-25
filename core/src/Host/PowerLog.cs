@@ -30,7 +30,7 @@ public sealed class PowerLog(Host h) : IDisposable
         lock (_lk)
         {
             var now = new Obj("from", _start, "t", U.Now, "boot", TickBoot()); var n = Build(ev ?? new(), _spans.Append(now).ToList()); long first = ev?.Count > 0 ? ev.Min(x => x.Long("t")) : long.MaxValue; if (ev is { Count: > 0 }) { _e = _e.Where(x => x.Long("t") < first).Concat(n).ToList(); Source = "log"; } else _e = n;
-            if (_e.Count > 600) _e.RemoveRange(0, _e.Count - 600); var on = _e.LastOrDefault(x => x.Str("kind") == "on"); var was = Boot; Boot = on != null && ev is { Count: > 0 } ? on.Long("t") : TickBoot(); if (Math.Abs(was - Boot) > 60) Poke(); try { App.WriteAtomic(P, new Obj("entries", _e.Cast<object>().ToList(), "spans", _spans.Cast<object>().ToList()).ToString()); } catch { }
+            if (_e.Count > 1500) _e.RemoveRange(0, _e.Count - 1500); var on = _e.LastOrDefault(x => x.Str("kind") == "on"); var was = Boot; Boot = on != null && ev is { Count: > 0 } ? on.Long("t") : TickBoot(); if (Math.Abs(was - Boot) > 60) Poke(); try { App.WriteAtomic(P, new Obj("entries", _e.Cast<object>().ToList(), "spans", _spans.Cast<object>().ToList()).ToString()); } catch { }
         }
     }
     void Poke() { TaskCompletionSource t; lock (_lk) { Seq++; t = _tick; _tick = new(TaskCreationOptions.RunContinuationsAsynchronously); } t.TrySetResult(); }
@@ -121,9 +121,27 @@ public sealed class PowerLog(Host h) : IDisposable
     {
         if (l.Count == 0) return null; long from = Math.Max(now - days * 86400L, l[0].Long("t")); if (now - from < 3600) return null; long up = 0, at = from; bool on = l.LastOrDefault(x => x.Long("t") <= from)?.Str("kind") is "on" or "wake"; foreach (var x in l.Where(x => x.Long("t") > from)) { if (on) up += x.Long("t") - at; at = x.Long("t"); on = x.Str("kind") is "on" or "wake"; } if (on) up += now - at; return Math.Round(100.0 * up / (now - from), 1);
     }
+    // ── 켜짐 달력 ──
+    public Obj Calendar(int days) { List<Obj> l; lock (_lk) l = _e.ToList(); return Days(l, U.Now, days); }
+    /// <summary>하루에 하나: 켜짐 · 절전 · 꺼짐 · 모름(초), 켠 횟수, 갑자기 꺼진 횟수. 기록이 시작되기 전은 '모름'</summary>
+    public static Obj Days(List<Obj> l, long now, int days)
+    {
+        var r = new List<object>(); var d0 = DateTimeOffset.FromUnixTimeSeconds(now).LocalDateTime.Date; List<int> ons = new(), offs = new();
+        for (int i = days - 1; i >= 0; i--)
+        {
+            var d = d0.AddDays(-i); long a = U.Unix(DateTime.SpecifyKind(d, DateTimeKind.Local)), b = Math.Min(now, U.Unix(DateTime.SpecifyKind(d.AddDays(1), DateTimeKind.Local))), at = a; var sum = new long[4]; int boots = 0, lost = 0; long on1 = 0, off1 = 0;
+            int State(string k) => k switch { "on" or "wake" => 0, "sleep" => 1, null => 3, _ => 2 }; int cur = State(l.LastOrDefault(x => x.Long("t") <= a)?.Str("kind"));
+            foreach (var x in l.Where(x => x.Long("t") > a && x.Long("t") < b)) { long t = x.Long("t"); sum[cur] += t - at; at = t; var k = x.Str("kind"); cur = State(k); if (k == "on") boots++; if (k == "lost") lost++; if (cur == 0 && on1 == 0) on1 = t; if (cur is 1 or 2) off1 = t; } sum[cur] += Math.Max(0, b - at);
+            r.Add(new Obj("d", d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture), "t", a, "len", b - a, "on", sum[0], "sleep", sum[1], "off", sum[2], "none", sum[3], "boots", boots, "lost", lost)); if (i > 0 && sum[3] == 0) { if (on1 > 0) ons.Add((int)((on1 - a) / 60)); if (off1 > 0) { int m = (int)((off1 - a) / 60); offs.Add(m < 300 ? m + 1440 : m); } }
+        }
+        string Mid(List<int> m) { if (m.Count < 7) return null; m.Sort(); int v = m[m.Count / 2] % 1440; return $"{v / 60:00}:{v % 60:00}"; } var known = r.OfType<Obj>().Where(x => x.Long("none") * 2 < x.Long("len")).ToList();
+        return new Obj("now", now, "days", r, "known", known.Count, "avg", known.Count == 0 ? null : (long)known.Average(x => 86400.0 * x.Long("on") / Math.Max(1, x.Long("len"))), "lost", known.Sum(x => x.Int("lost")), "usualOn", Mid(ons), "usualOff", Mid(offs));
+    }
     static List<Obj> DemoEntries()
     {
-        long b = Demo.Boot, D = 86400; string who = @"NAMU-PC\namu"; return new()
+        long b = Demo.Boot, D = 86400; string who = @"NAMU-PC\namu"; var old = new List<Obj>(); var d0 = DateTimeOffset.FromUnixTimeSeconds(b).LocalDateTime.Date; var rnd = new Random(5);
+        for (int i = 84; i > 25; i--) { var d = d0.AddDays(-i); if (d.DayOfWeek == DayOfWeek.Sunday && i % 3 == 0) continue; long m = U.Unix(DateTime.SpecifyKind(d, DateTimeKind.Local)); old.Add(new("t", m + 32400 + rnd.Next(4200), "kind", "on", "after", "shutdown")); if (i % 4 == 0) { old.Add(new("t", m + 43200 + rnd.Next(1800), "kind", "sleep", "hib", false)); old.Add(new("t", m + 47000 + rnd.Next(4000), "kind", "wake")); } old.Add(i == 47 ? new("t", m + 70000, "kind", "lost", "approx", true, "known", true, "why", "power", "code", "") : new("t", m + 80000 + rnd.Next(5400), "kind", "off", "act", "shutdown", "by", "StartMenuExperienceHost.exe", "why", "", "who", who)); }
+        return new(old)
         {
             new("t", b - 24 * D, "kind", "on", "after", ""), new("t", b - 18 * D, "kind", "off", "act", "restart", "by", "svchost.exe", "why", L.S("Windows 업데이트", "Windows Update"), "who", @"NT AUTHORITY\SYSTEM"), new("t", b - 18 * D + 95, "kind", "on", "after", "restart", "down", 95L), new("t", b - 11 * D - 3600, "kind", "lost", "approx", true, "known", true, "why", "power", "code", ""), new("t", b - 11 * D, "kind", "on", "after", "lost", "down", 3600L),
             new("t", b - 4 * D, "kind", "sleep", "hib", false, "why", "4"), new("t", b - 4 * D + 27000, "kind", "wake", "by", L.S("전원 단추", "Power button"), "down", 27000L), new("t", b - 1200, "kind", "off", "act", "shutdown", "by", "StartMenuExperienceHost.exe", "why", "", "who", who), new("t", b, "kind", "on", "fast", true, "after", "shutdown", "down", 1200L), new("t", b + 2 * D, "kind", "sleep", "hib", false, "why", "7"), new("t", b + 2 * D + 25200, "kind", "wake", "by", L.S("네트워크 어댑터", "Network adapter"), "down", 25200L),
