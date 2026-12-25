@@ -13,6 +13,17 @@ public static class Roles
     public static Role Parse(string s, Role def = Role.None) => s switch { "view" => Role.View, "operate" => Role.Operate, "admin" => Role.Admin, _ => def };
 }
 
+/// <summary>여러 줄기가 함께 쓰는 목록: 훑는 동안 다른 쪽이 더하고 빼도 깨지지 않게 그때의 사본을 훑음</summary>
+public sealed class SafeList<T> : IEnumerable<T>
+{
+    volatile T[] _a = []; readonly object _lk = new(); public int Count => _a.Length;
+    public void Add(T x) { lock (_lk) _a = [.. _a, x]; }
+    public bool Remove(T x) { lock (_lk) { int n = _a.Length; _a = _a.Where(y => !ReferenceEquals(x, y)).ToArray(); return _a.Length < n; } }
+    public int RemoveAll(Func<T, bool> f) { lock (_lk) { int n = _a.Length; _a = _a.Where(y => !f(y)).ToArray(); return n - _a.Length; } }
+    public void Clear() { lock (_lk) _a = []; } public void Set(IEnumerable<T> l) { var n = l.ToArray(); lock (_lk) _a = n; }
+    public IEnumerator<T> GetEnumerator() => ((IEnumerable<T>)_a).GetEnumerator(); System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
 /// <summary>PC 를 기억한 기기. 토큰은 해시만</summary>
 public sealed class Device
 {
@@ -27,8 +38,11 @@ public sealed class Device
 public sealed class Account
 {
     public string Name, Hash, Totp = ""; public Role Role; public bool Term, Files = true, Apps, Auto, Progs; public long TotpStep;
-    public Obj ToObj(bool secret) { var o = new Obj("name", Name, "role", Role.Key(), "totp", Totp.Length > 0, "term", Term, "files", Files, "apps", Apps, "auto", Auto, "progs", Progs); if (secret) { o["hash"] = Hash; o["seed"] = Totp.Length > 0 ? Vault.Seal(Totp) : ""; o["step"] = TotpStep; } return o; }
-    public static Account From(Obj o) => new() { Name = o.Str("name"), Role = Roles.Parse(o.Str("role")), Hash = o.Str("hash"), Totp = Vault.Open(o.Str("seed", "")) ?? "", Term = o.Bool("term"), Files = o.Bool("files", true), Apps = o.Bool("apps"), Auto = o.Bool("auto"), Progs = o.Bool("progs"), TotpStep = o.Long("step") };
+    /// <summary>적혀 있는데 이 PC 의 키로 풀 수 없는 일회용 코드 씨앗. 켜져 있는 것으로 다룸: 못 읽었다고 암호만으로 들어오게 하지 않음</summary>
+    public string Sealed;
+    public bool TotpOn => Totp.Length > 0 || Sealed != null;
+    public Obj ToObj(bool secret) { var o = new Obj("name", Name, "role", Role.Key(), "totp", TotpOn, "lost", Sealed != null, "term", Term, "files", Files, "apps", Apps, "auto", Auto, "progs", Progs); if (secret) { o["hash"] = Hash; o["seed"] = Sealed ?? (Totp.Length > 0 ? Vault.Seal(Totp) : ""); o["step"] = TotpStep; } return o; }
+    public static Account From(Obj o) => new() { Name = o.Str("name"), Role = Roles.Parse(o.Str("role")), Hash = o.Str("hash"), Totp = Vault.Open(o.Str("seed", "")) ?? "", Sealed = o.Str("seed", "") is { Length: > 0 } s && Vault.Open(s) == null ? s : null, Term = o.Bool("term"), Files = o.Bool("files", true), Apps = o.Bool("apps"), Auto = o.Bool("auto"), Progs = o.Bool("progs"), TotpStep = o.Long("step") };
 }
 
 /// <summary>작은 비밀을 이 PC 에서만 풀 수 있게 (Windows DPAPI · Linux 는 0600 키 파일 + AES-GCM)</summary>
@@ -123,8 +137,10 @@ public sealed class Config
     public Obj Labs = new();
     public bool HideName;
 
-    public readonly List<Device> Devices = new();
-    public readonly List<Account> Accounts = new();
+    public readonly SafeList<Device> Devices = new();
+    public readonly SafeList<Account> Accounts = new(); string _p2pSealed;
+    /// <summary>설정을 바꾸는 일은 한 번에 하나씩 (두 화면에서 함께 저장하면 한쪽 것이 사라지던 것)</summary>
+    public readonly object Gate = new();
     public event Action Changed;
 
     public string ShownName => HideName ? L.S("내 PC", "My PC") : HostName.Length > 0 ? HostName : App.Demo ? "NAMU-PC" : Environment.MachineName;
@@ -133,18 +149,12 @@ public sealed class Config
     public static Config Load()
     {
         var c = new Config();
-        try { if (File.Exists(c.PCfg)) c.Apply(Json.ParseObj(File.ReadAllText(c.PCfg))); } catch (Exception ex) { Log.Write("config: " + ex.Message); try { File.Copy(c.PCfg, c.PCfg + ".bad", true); } catch { } }
-        try
+        Store.Read(c.PCfg, t => c.Apply(Json.ParseObj(t)));
+        Store.Read(c.PSec, t =>
         {
-            if (File.Exists(c.PSec))
-            {
-                var o = Json.ParseObj(File.ReadAllText(c.PSec));
-                foreach (var d in o.List("devices")?.OfType<Obj>() ?? []) c.Devices.Add(Device.From(d));
-                foreach (var a in o.List("accounts")?.OfType<Obj>() ?? []) c.Accounts.Add(Account.From(a));
-                c.P2pCode = Vault.Open(o.Str("p2p", "")) ?? "";
-            }
-        }
-        catch (Exception ex) { Log.Write("secrets: " + ex.Message); }
+            var o = Json.ParseObj(t); var d = (o.List("devices") ?? new()).OfType<Obj>().Select(Device.From).ToList(); var a = (o.List("accounts") ?? new()).OfType<Obj>().Select(Account.From).ToList();
+            c.Devices.Set(d); c.Accounts.Set(a); var p = o.Str("p2p", ""); c.P2pCode = Vault.Open(p) ?? ""; c._p2pSealed = p.Length > 0 && c.P2pCode.Length == 0 ? p : null;
+        });
         if (c.Roots.Count == 0 && !App.AsService) c.Roots.Add(new Obj("path", DefaultRoot(), "write", true));
         return c;
     }
@@ -171,7 +181,7 @@ public sealed class Config
         ConfirmNear = o.Str("confirmNear", ConfirmNear) == "secret" ? "secret" : "click"; ConfirmFar = o.Str("confirmFar", ConfirmFar) == "click" ? "click" : "secret";
         AskNew = o.Bool("askNew", AskNew); WatchOk = o.Bool("watch", WatchOk); HideName = o.Bool("hideName", HideName);
         if (o.Has("off")) Off = o.Strs("off").Where(x => Modules.All.Any(m => m.Id == x)).ToHashSet();
-        if (o.Has("roots")) Roots = o.List("roots").OfType<Obj>().Where(r => Path.IsPathFullyQualified(r.Str("path", ""))).Select(r => new Obj("path", Path.GetFullPath(r.Str("path")), "write", r.Bool("write"))).Take(30).ToList();
+        if (o.List("roots") is { } rl) Roots = rl.OfType<Obj>().Where(r => Path.IsPathFullyQualified(r.Str("path", ""))).Select(r => new Obj("path", Path.GetFullPath(r.Str("path")), "write", r.Bool("write"))).Take(30).ToList();
         if (o.Has("protect")) Protect = o.Strs("protect").Select(x => U.Clean(x, 80)).Where(x => x.Length > 0).Take(100).ToList();
         if (o.Sub("alerts") is { } al) Alerts = al;
         if (o.Sub("ui") is { } ui && ui.ToString().Length < 200_000) Ui = ui;
@@ -184,15 +194,19 @@ public sealed class Config
         "extraHosts", ExtraHosts, "vpnRanges", VpnRanges, "openNets", OpenNets, "openCidrs", OpenCidrs, "openRole", OpenRole.Key(), "pinMinutes", PinMinutes, "idleMinutes", IdleMinutes, "sessionHours", SessionHours,
         "confirmNear", ConfirmNear, "confirmFar", ConfirmFar, "askNew", AskNew, "watch", WatchOk, "hideName", HideName, "off", Off.ToList(), "roots", Roots, "protect", Protect, "alerts", Alerts, "ui", Ui, "cert", Cert, "now", Now, "auto", Auto, "mem", Mem, "prog", Prog, "care", Care, "labs", Labs);
 
+    /// <summary>마지막 저장이 안 된 까닭 (null = 잘 적힘). Fails 는 안 된 횟수: 방금 한 일이 적혔는지 부른 쪽이 앎</summary>
+    public string SaveError; public int Fails; string _wasCfg, _wasSec; Timer _again;
     public void Save()
     {
         lock (_lk)
             try
             {
-                App.WriteAtomic(PCfg, Json.Write(ToObj(), true));
-                App.WriteAtomic(PSec, Json.Write(new Obj("devices", Devices.Select(d => d.ToObj(true)).ToList(), "accounts", Accounts.Select(a => a.ToObj(true)).ToList(), "p2p", P2pCode.Length > 0 ? Vault.Seal(P2pCode) : ""), true));
+                var c = Json.Write(ToObj(), true); if (c != _wasCfg) { Store.Write(PCfg, c); _wasCfg = c; }
+                var key = Json.Write(new Obj("d", Devices.Select(d => d.ToObj(true)).ToList(), "a", Accounts.Select(a => { var o = a.ToObj(true); o["seed"] = a.Sealed ?? U.Sha(a.Totp); return o; }).ToList(), "p", _p2pSealed ?? U.Sha(P2pCode)));   // 잠근 값은 같은 내용도 매번 달라지므로 내용으로 견줌
+                if (key != _wasSec) { Store.Write(PSec, Json.Write(new Obj("devices", Devices.Select(d => d.ToObj(true)).ToList(), "accounts", Accounts.Select(a => a.ToObj(true)).ToList(), "p2p", P2pCode.Length > 0 ? Vault.Seal(P2pCode) : _p2pSealed ?? ""), true)); _wasSec = key; }
+                SaveError = null; _again?.Dispose(); _again = null;
             }
-            catch (Exception ex) { Log.Write("save: " + ex.Message); }
+            catch (Exception ex) { SaveError = U.Clean(ex.Message, 200); Fails++; Log.Write("save: " + ex.Message); _again ??= new Timer(_ => Save(), null, 20000, 20000); }
         try { Changed?.Invoke(); } catch { }
     }
 }

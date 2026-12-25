@@ -8,7 +8,7 @@ namespace RackUp;
 public sealed class Job
 {
     public string Id = U.B64(U.Rand(6)), Kind, Title, Error, Now = ""; public bool Done; public long Files, Bytes, Started = U.Now; public double Pct = -1; public Obj Result; public readonly CancellationTokenSource Cts = new();
-    public readonly Dictionary<string, string> Paths = new();   // 지울 수 있는 것: 번호 → 실제 경로 (화면은 번호만 보냄)
+    public readonly Dictionary<string, (long size, DateTime time)> Marks = new(); public readonly Dictionary<string, string> Paths = new();   // 지울 수 있는 것: 번호 → 실제 경로 (화면은 번호만 보냄)
     public Obj ToObj() => new("id", Id, "kind", Kind, "title", Title, "done", Done, "error", Error, "files", Files, "bytes", Bytes, "pct", Pct, "now", Now, "started", Started, "result", Done ? Result : null);
 }
 
@@ -29,8 +29,8 @@ public sealed class Jobs
 public static class Clean
 {
     static readonly EnumerationOptions One = new() { IgnoreInaccessible = true, AttributesToSkip = 0, RecurseSubdirectories = false };
-    readonly record struct Ent(string Name, bool Dir, long Size, DateTime Time);
-    static IEnumerable<Ent> Ls(string dir) => new FileSystemEnumerable<Ent>(dir, (ref FileSystemEntry e) => new Ent(e.FileName.ToString(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.UtcDateTime), One) { ShouldIncludePredicate = (ref FileSystemEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0 };
+    readonly record struct Ent(string Name, bool Dir, long Size, DateTime Time, DateTime Born);
+    static IEnumerable<Ent> Ls(string dir) => new FileSystemEnumerable<Ent>(dir, (ref FileSystemEntry e) => new Ent(e.FileName.ToString(), e.IsDirectory, e.IsDirectory ? 0 : e.Length, e.LastWriteTimeUtc.UtcDateTime, e.CreationTimeUtc.UtcDateTime), One) { ShouldIncludePredicate = (ref FileSystemEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0 };
 
     /// <summary>여러 스레드로 폴더를 훑음. dir(부모 경로, 항목들)</summary>
     static void Walk(IEnumerable<string> roots, Job j, Action<string, List<Ent>> visit)
@@ -40,11 +40,13 @@ public static class Clean
         {
             try
             {
-                foreach (var d in q.GetConsumingEnumerable(j.Cts.Token))
+                foreach (var d in q.GetConsumingEnumerable(j.Cts.Token)) try
                 {
                     List<Ent> l; try { l = Ls(d).ToList(); } catch { l = new(); } foreach (var e in l) if (e.Dir) { Interlocked.Increment(ref open); q.Add(Path.Combine(d, e.Name)); } else { Interlocked.Increment(ref j.Files); Interlocked.Add(ref j.Bytes, e.Size); }
-                    j.Now = d; visit(d, l); if (Interlocked.Decrement(ref open) == 0) q.CompleteAdding();
+                    j.Now = d; visit(d, l);
                 }
+                catch (Exception ex) when (ex is not OperationCanceledException) { Log.Write("scan: " + ex.Message); }   // 폴더 하나가 이상해도 나머지를 살펴보고 꼭 끝남
+                finally { if (Interlocked.Decrement(ref open) == 0) q.CompleteAdding(); }
             }
             catch (OperationCanceledException) { }
         }) { IsBackground = true, Priority = ThreadPriority.BelowNormal }).ToList(); ths.ForEach(t => t.Start()); ths.ForEach(t => t.Join()); j.Cts.Token.ThrowIfCancellationRequested();
@@ -57,7 +59,7 @@ public static class Clean
         var own = new ConcurrentDictionary<string, (long own, int files)>(); var kids = new ConcurrentDictionary<string, List<Ent>>(); var ext = new ConcurrentDictionary<string, long>();
         Walk(new[] { root }, j, (d, l) => { long s = 0; int c = 0; foreach (var e in l) if (!e.Dir) { s += e.Size; c++; ext.AddOrUpdate(Kind(e.Name), e.Size, (_, v) => v + e.Size); } own[d] = (s, c); kids[d] = l.Where(e => e.Dir).Concat(l.Where(e => !e.Dir).OrderByDescending(e => e.Size).Take(20)).ToList(); if (used > 0) j.Pct = Math.Min(99, 100.0 * j.Bytes / used); });
         // 아래에서 위로 더하기
-        var tot = own.ToDictionary(x => x.Key, x => x.Value.own); foreach (var d in own.Keys.OrderByDescending(x => x.Length)) { var p = Path.GetDirectoryName(d); if (d != root && p != null && tot.ContainsKey(p)) tot[p] += tot[d]; }
+        j.Now = ""; var tot = own.ToDictionary(x => x.Key, x => x.Value.own); foreach (var d in own.Keys.OrderByDescending(x => x.Length)) { var p = Path.GetDirectoryName(d); if (d != root && p != null && tot.ContainsKey(p)) tot[p] += tot[d]; }
         Obj Node(string d, int depth, long all) { var o = new Obj("name", d == root ? root : Path.GetFileName(d), "size", tot.GetValueOrDefault(d), "dir", true); if (depth > 0) { var ch = kids[d].Select(e => e.Dir ? (e, s: tot.GetValueOrDefault(Path.Combine(d, e.Name))) : (e, s: e.Size)).OrderByDescending(x => x.s).ToList(); var show = ch.Where(x => x.s > all / 2000).Take(40).ToList(); var l = show.Select(x => (object)(x.e.Dir ? Node(Path.Combine(d, x.e.Name), depth - 1, all) : new Obj("name", x.e.Name, "size", x.s, "dir", false))).ToList(); long rest = tot[d] - show.Sum(x => x.s); if (rest > 0) l.Add(new Obj("name", "", "size", rest, "rest", true)); o["kids"] = l; } return o; }
         long sum = tot.GetValueOrDefault(root); j.Result = new Obj("root", Node(root, 5, sum), "total", sum, "files", j.Files, "kinds", ext.OrderByDescending(x => x.Value).Select(x => new Obj("kind", x.Key, "size", x.Value)).ToList());
     }
@@ -72,7 +74,7 @@ public static class Clean
     static bool SkipDir(string d) { var n = Path.GetFileName(d); if (!App.Win) return d is "/proc" or "/sys" or "/dev" or "/run" or "/snap" or "/boot" or "/usr" or "/lib" or "/etc" || n is ".git" or "node_modules"; var r = Path.GetPathRoot(d); return n is "$Recycle.Bin" or "System Volume Information" or ".git" or "node_modules" || Path.GetDirectoryName(d) == r && n is "Windows" or "ProgramData" or "Recovery" or "$WinREAgent" && Path.GetDirectoryName(d) == r; }
     static List<string> Starts(string root) { var l = new List<string>(); try { foreach (var d in Directory.GetDirectories(root)) if (!SkipDir(d) && (new DirectoryInfo(d).Attributes & FileAttributes.ReparsePoint) == 0) l.Add(d); } catch { } return l; }
     static List<(string p, long s, DateTime t)> Files(Job j, string root, long min) { var b = new ConcurrentBag<(string, long, DateTime)>(); void V(string d, List<Ent> l) { foreach (var e in l) if (!e.Dir && e.Size >= min) b.Add((Path.Combine(d, e.Name), e.Size, e.Time)); } var o = Ls(root).Where(e => !e.Dir).ToList(); V(root, o); Walk(Starts(root), j, (d, l) => { l.RemoveAll(e => e.Dir && SkipDir(Path.Combine(d, e.Name))); V(d, l); }); return b.ToList(); }
-    static Obj Item(Job j, (string p, long s, DateTime t) f) { var id = (j.Paths.Count + 1).ToString(); j.Paths[id] = f.p; return new Obj("id", id, "name", Path.GetFileName(f.p), "dir", Path.GetDirectoryName(f.p), "size", f.s, "time", U.Unix(f.t), "kind", Kind(f.p)); }
+    static Obj Item(Job j, (string p, long s, DateTime t) f) { var id = (j.Paths.Count + 1).ToString(); j.Paths[id] = f.p; j.Marks[id] = (f.s, f.t); return new Obj("id", id, "name", Path.GetFileName(f.p), "dir", Path.GetDirectoryName(f.p), "size", f.s, "time", U.Unix(f.t), "kind", Kind(f.p)); }
     public static void Large(Job j, string root, long min) { var l = Files(j, root, Math.Max(min, 1 << 20)); j.Result = new Obj("items", l.OrderByDescending(x => x.s).Take(300).Select(x => Item(j, x)).ToList(), "count", l.Count, "size", l.Sum(x => x.s)); }
     public static void Dup(Job j, string root, long min)
     {
@@ -96,11 +98,14 @@ public static class Clean
         catch (OperationCanceledException) { throw; } catch { return null; }
     }
     /// <summary>검사 결과에 있던 것만 휴지통으로 (화면이 보낸 경로는 쓰지 않음)</summary>
-    public static object Delete(Job j, List<string> ids)
+    public static object Delete(Job j, List<string> ids, bool forever = false)
     {
-        if (!j.Done || j.Kind is not ("large" or "dup")) throw new Fail("args", "job"); int n = 0, skip = 0; long freed = 0;
-        if (j.Kind == "dup") foreach (var g in (List<Obj>)j.Result["groups"]) if (((List<Obj>)g["items"]).All(x => ids.Contains(x.Str("id")) || !j.Paths.ContainsKey(x.Str("id")))) throw new Fail("args", L.S("같은 파일 가운데 하나는 남겨 두어야 합니다.", "Keep at least one copy of each file."));
-        foreach (var id in ids.Distinct()) if (j.Paths.TryGetValue(id, out var p)) try { long s = new FileInfo(p).Length; RackUp.Files.Trash(p); freed += s; n++; j.Paths.Remove(id); } catch { skip++; } return new Obj("deleted", n, "skipped", skip, "freed", freed);
+        // 검사한 뒤에 바뀌거나 없어진 것은 세지 않음: 남겨 둔다던 한 벌이 그사이에 없어졌으면 마지막 것을 지우게 됨
+        bool Same(string id) { try { if (!j.Paths.TryGetValue(id, out var p) || !j.Marks.TryGetValue(id, out var m)) return false; var f = new FileInfo(p); return f.Exists && f.Length == m.size && Math.Abs((f.LastWriteTimeUtc - m.time).TotalSeconds) < 2; } catch { return false; } }
+        if (!j.Done || j.Kind is not ("large" or "dup")) throw new Fail("args", "job"); int n = 0, skip = 0, changed = 0; long freed = 0; var nobin = new List<object>(); string why = null;
+        if (j.Kind == "dup") foreach (var g in (List<Obj>)j.Result["groups"]) if (((List<Obj>)g["items"]).Any(x => ids.Contains(x.Str("id"))) && !((List<Obj>)g["items"]).Any(x => !ids.Contains(x.Str("id")) && Same(x.Str("id")))) throw new Fail("args", L.S("같은 파일 가운데 하나는 남겨 두어야 합니다.", "Keep at least one copy of each file.") + L.S(" 남기려는 것이 검사한 뒤에 바뀌었을 수도 있으니 다시 살펴보세요.", " The one you keep may have changed since the scan; scan again."));
+        foreach (var id in ids.Distinct()) if (j.Paths.TryGetValue(id, out var p)) { if (!Same(id)) { changed++; skip++; why ??= L.S("검사한 뒤에 바뀐 파일은 그대로 두었습니다.", "Files changed since the scan were left alone."); continue; } try { long s = new FileInfo(p).Length; if (forever) RackUp.Files.Erase(p); else RackUp.Files.Trash(p); freed += s; n++; j.Paths.Remove(id); } catch (Fail f) when (f.Code == "nobin") { nobin.Add(id); skip++; } catch (Exception ex) { skip++; why ??= ex is IOException io && ex is not FileNotFoundException ? RackUp.Files.Say(io) : ex.Message; } }
+        return new Obj("deleted", n, "skipped", skip, "freed", freed, "nobin", nobin, "changed", changed, "why", why);
     }
 
     // ── 찌꺼기 ──
@@ -140,7 +145,7 @@ public static class Clean
     static List<(string p, long s)> Find(Cat c, Job j)
     {
         var b = new ConcurrentBag<(string, long)>(); var cut = DateTime.UtcNow.AddDays(-c.Days); foreach (var f in c.Files()) try { var i = new FileInfo(f); if (i.Exists) b.Add((f, i.Length)); } catch { }
-        Walk(c.Dirs().Where(Directory.Exists).Distinct().ToList(), j, (d, l) => { foreach (var e in l) if (!e.Dir && (c.Days <= 0 || e.Time < cut) && (c.Ext == null || c.Ext.Contains(Path.GetExtension(e.Name).ToLowerInvariant()))) b.Add((Path.Combine(d, e.Name), e.Size)); }); return b.ToList();
+        Walk(c.Dirs().Where(Directory.Exists).Distinct().ToList(), j, (d, l) => { foreach (var e in l) if (!e.Dir && (c.Days <= 0 || e.Time < cut && e.Born < cut) && (c.Ext == null || c.Ext.Contains(Path.GetExtension(e.Name).ToLowerInvariant()))) b.Add((Path.Combine(d, e.Name), e.Size)); }); return b.ToList();
     }
     public static void JunkScan(Job j)
     {
@@ -153,10 +158,11 @@ public static class Clean
         long freed = 0; int skip = 0, n = 0; var cs = Cats().Where(c => ids.Contains(c.Id)).ToList(); int k = 0;
         foreach (var c in cs)
         {
-            j.Pct = 100.0 * k++ / cs.Count; j.Now = c.Name; if (c.Special) { freed += Win.WDisks.Bin().size; Win.WDisks.EmptyBin(); continue; }
-            foreach (var (p, s) in Find(c, j)) { j.Cts.Token.ThrowIfCancellationRequested(); try { var a = File.GetAttributes(p); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(p, a & ~FileAttributes.ReadOnly); File.Delete(p); freed += s; n++; } catch { skip++; } } foreach (var d in c.Dirs().Where(Directory.Exists)) Empty(d);
+            j.Pct = 100.0 * k++ / cs.Count; j.Now = c.Name; if (c.Special) { freed += Win.WDisks.Bin().size; Win.WDisks.EmptyBin(); freed -= Win.WDisks.Bin().size; continue; }
+            foreach (var (p, s) in Find(c, j)) { j.Cts.Token.ThrowIfCancellationRequested(); try { var a = File.GetAttributes(p); if ((a & FileAttributes.ReadOnly) != 0) File.SetAttributes(p, a & ~FileAttributes.ReadOnly); File.Delete(p); freed += s; n++; } catch { skip++; } } foreach (var d in c.Dirs().Where(Directory.Exists)) Empty(d, DateTime.UtcNow.AddDays(-c.Days));
         }
         j.Pct = 100; j.Result = new Obj("freed", freed, "deleted", n, "skipped", skip);
     }
-    static void Empty(string d) { try { foreach (var s in Directory.GetDirectories(d)) { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; Empty(s); try { Directory.Delete(s); } catch { } } } catch { } }
+    /// <summary>빈 폴더 치우기. 방금 만든 폴더는 도는 프로그램이 곧 쓸 것이라 둠 (지우기 전의 때로 봄: 안의 것을 지우면 폴더의 때가 바뀜)</summary>
+    static void Empty(string d, DateTime cut) { try { foreach (var s in Directory.GetDirectories(d)) { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; if (Directory.GetCreationTimeUtc(s) > cut) continue; Empty(s, cut); try { Directory.Delete(s); } catch { } } } catch { } }
 }

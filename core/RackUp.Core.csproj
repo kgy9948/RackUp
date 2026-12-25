@@ -9,7 +9,8 @@
     <OutputType>Exe</OutputType>
     <AssemblyName>rackup</AssemblyName>
     <RootNamespace>RackUp</RootNamespace>
-    <Version>0.10.0</Version>
+    <!-- 판 번호는 앱(RackUp.csproj) 한 곳에만 적음 -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\RackUp.csproj')), '&lt;Version&gt;([0-9.]+)').Groups[1].Value)</Version>
     <Product>RackUp</Product>
     <Company>NAMU.LABS</Company>
     <Description>RackUp host</Description>

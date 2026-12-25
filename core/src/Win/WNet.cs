@@ -119,10 +119,54 @@ public static unsafe class WNet
     public static object FwDel(string id) { Netsh("advfirewall", "firewall", "delete", "rule", "name=" + Mine(id).Str("name")); return new Obj("ok", true); }
     public static object FwSet(string id, bool on) { Netsh("advfirewall", "firewall", "set", "rule", "name=" + Mine(id).Str("name"), "new", "enable=" + (on ? "yes" : "no")); return new Obj("ok", true); }
     /// <summary>다른 기기가 들어올 수 있게 이 프로그램의 포트만 열기 (개인 네트워크 · Tailscale)</summary>
-    public static object FwSelf(string exe, bool on, int[] ports)
+    public static object FwSelf(string exe, bool on, int[] ports, bool pub = false)
     {
-        try { Netsh("advfirewall", "firewall", "delete", "rule", "name=RackUp"); } catch (NeedAdmin) { throw; } catch { }
+        try { Netsh("advfirewall", "firewall", "delete", "rule", "name=RackUp"); } catch (NeedAdmin) { throw; } catch { } _fwAt = -1L << 40;
+        // Windows 가 처음에 물었을 때 '취소'를 누르면 이 프로그램을 막는 규칙이 생기고, 막는 규칙이 허용보다 셈: 이 프로그램에만 걸린 것을 지우고 새로 만듦
+        if (on) try { Netsh("advfirewall", "firewall", "delete", "rule", "name=all", "dir=in", "program=" + exe); } catch (NeedAdmin) { throw; } catch { }
+        if (on && pub) Netsh("advfirewall", "firewall", "add", "rule", "name=RackUp", "dir=in", "action=allow", "protocol=TCP", "localport=" + ports[0], "program=" + exe, "profile=public", "remoteip=localsubnet");
         if (on) Netsh("advfirewall", "firewall", "add", "rule", "name=RackUp", "dir=in", "action=allow", "protocol=TCP", "localport=" + string.Join(",", ports), "program=" + exe, "profile=private,domain"); return new Obj("ok", true);
     }
-    public static bool FwSelfOk() { try { using var rk = Registry.LocalMachine.OpenSubKey(Fw + @"\FirewallRules"); return rk?.GetValueNames().Any(n => rk.GetValue(n) is string s && s.Contains("|Name=RackUp|") && s.Contains("Active=TRUE")) == true; } catch { return false; } }
+    /// <summary>RackUp 이 만든 규칙이 하나라도 있는지 (제거할 때 치울 것이 있나)</summary>
+    public static bool FwSelfAny() { try { using var rk = Registry.LocalMachine.OpenSubKey(Fw + @"\FirewallRules"); return rk?.GetValueNames().Any(n => rk.GetValue(n) is string s && s.Contains("|Name=RackUp|")) == true; } catch { return false; } }
+    static long _fwAt = -1L << 40; static (string code, string net) _fw; static string _fwKey;
+    /// <summary>다른 기기가 정말 이 포트에 닿을 수 있는지. 괜찮으면 null, 아니면 none 규칙 없음 · port 옛 포트의 규칙 · app 다른 자리의 RackUp 규칙 · block 막는 규칙 · public 지금 네트워크가 '공용'
+    /// 규칙이 있기만 하면 괜찮다고 하던 것: 막힌 쪽 브라우저는 까닭 없이 끝없이 기다리므로 여기서 바로 말해야 함</summary>
+    public static (string code, string net) FwWhy(string exe, int port)
+    {
+        var key = exe + port; if (key == _fwKey && Environment.TickCount64 - _fwAt < 5000) return _fw; try
+        {
+            List<string> rules; List<(string name, int cat)> nets; Func<int, bool> on;
+            if (Environment.GetEnvironmentVariable("RACKUP_BIND") == "127.0.0.1" && Environment.GetEnvironmentVariable("RACKUP_TEST_FW") is { Length: > 0 } tf) { var o = Json.ParseObj(File.ReadAllText(tf)); rules = o.Strs("rules").Select(x => x.Replace("{exe}", exe)).ToList(); nets = o.List("nets").OfType<Obj>().Select(x => (x.Str("name"), x.Int("cat"))).ToList(); on = c => o.Strs("on").Contains(c.ToString()); }
+            else
+            {
+                using var rk = Registry.LocalMachine.OpenSubKey(Fw + @"\FirewallRules"); rules = (rk?.GetValueNames() ?? []).Select(n => rk.GetValue(n) as string ?? "").Where(s => s.Contains("rackup", StringComparison.OrdinalIgnoreCase)).ToList(); nets = Networks();
+                on = c => { using var p = Registry.LocalMachine.OpenSubKey(Fw + @"\" + (c == 0 ? "PublicProfile" : c == 2 ? "DomainProfile" : "StandardProfile")); return Convert.ToInt32(p?.GetValue("EnableFirewall") ?? 0) == 1; };
+            }
+            _fw = Judge(rules, exe, port, nets, on);
+        }
+        catch (Exception ex) { Log.Write("firewall: " + ex.Message); _fw = (null, null); } _fwKey = key; _fwAt = Environment.TickCount64; return _fw;
+    }
+    static (string, string) Judge(List<string> rules, string exe, int port, List<(string name, int cat)> nets, Func<int, bool> on)
+    {
+        var rs = rules.Select(s => s.Split('|')).Where(f => f.Contains("Active=TRUE") && f.Contains("Dir=In") && (f.Contains("Protocol=6") || !f.Any(x => x.StartsWith("Protocol=")))).ToList(); bool App_(string[] f) => f.FirstOrDefault(x => x.StartsWith("App=")) is not { } a || Environment.ExpandEnvironmentVariables(a[4..]).Equals(exe, StringComparison.OrdinalIgnoreCase); bool Port(string[] f) => !f.Any(x => x.StartsWith("LPort")) || f.Any(x => x == "LPort=" + port); bool Prof(string[] f, int c) => !f.Any(x => x.StartsWith("Profile=")) || f.Contains("Profile=" + (c == 0 ? "Public" : c == 2 ? "Domain" : "Private"));
+        foreach (var (name, c) in nets.OrderByDescending(x => x.cat == 0))
+        {
+            if (!on(c)) continue; var here = rs.Where(f => Prof(f, c)).ToList(); if (here.Any(f => f.Contains("Action=Block") && f.Any(x => x.StartsWith("App=")) && App_(f) && Port(f))) return ("block", name); var ok = here.Where(f => f.Contains("Action=Allow")).ToList(); if (ok.Any(f => App_(f) && Port(f))) continue;
+            var mine = rs.Where(f => f.Contains("Action=Allow") && f.Contains("Name=RackUp")).ToList(); if (mine.Count == 0) return ("none", name); if (!mine.Any(App_)) return ("app", name); if (!mine.Any(f => App_(f) && Port(f))) return ("port", name); return ("public", name);
+        }
+        return (null, null);
+    }
+    [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr r, int f); [DllImport("ole32.dll")] static extern int CoCreateInstance(in Guid c, IntPtr o, int ctx, in Guid i, out IntPtr p);
+    /// <summary>지금 이어져 있는 네트워크와 종류 (0 공용 · 1 개인 · 2 도메인)</summary>
+    static List<(string name, int cat)> Networks()
+    {
+        var l = new List<(string, int)>(); CoInitializeEx(0, 0); if (CoCreateInstance(new Guid("dcb00c01-570f-4a9b-8d69-199fdba5723b"), 0, 23, new Guid("dcb00000-570f-4a9b-8d69-199fdba5723b"), out var m) < 0) return l; static IntPtr* V(IntPtr p) => *(IntPtr**)p; static void Free(IntPtr p) => ((delegate* unmanaged<IntPtr, uint>)V(p)[2])(p);
+        try
+        {
+            IntPtr en; if (((delegate* unmanaged<IntPtr, int, IntPtr*, int>)V(m)[7])(m, 1, &en) < 0 || en == 0) return l;   // 1 = 이어진 것만
+            try { for (int i = 0; i < 50; i++) { IntPtr n = 0; uint got = 0; if (((delegate* unmanaged<IntPtr, uint, IntPtr*, uint*, int>)V(en)[8])(en, 1, &n, &got) != 0 || got == 0 || n == 0) break; int c = 1; IntPtr s = 0; ((delegate* unmanaged<IntPtr, int*, int>)V(n)[18])(n, &c); ((delegate* unmanaged<IntPtr, IntPtr*, int>)V(n)[7])(n, &s); l.Add((s == 0 ? "" : Marshal.PtrToStringBSTR(s), c)); if (s != 0) Marshal.FreeBSTR(s); Free(n); } } finally { Free(en); }
+        }
+        finally { Free(m); } return l;
+    }
 }

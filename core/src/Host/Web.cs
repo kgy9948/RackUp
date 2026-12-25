@@ -19,28 +19,48 @@ public sealed class Web(Host h)
     const string CS = "__Host-mn_s", CD = "__Host-mn_d"; public bool Running => _app != null;
 
     // ── 켜기 · 끄기 ──
+    /// <summary>지금 정말 열려 있는 포트. 정한 포트를 다른 프로그램이 쓰고 있으면 이 PC 안에서만 닿는 임의 포트 (앱에서 포트를 바꿀 수 있게)</summary>
+    public int LivePort; Timer _again;
+    /// <summary>쓸 수 없는 포트면 까닭, 괜찮으면 null. 다른 주소(127.0.0.1 하나 등)에서만 듣는 프로그램도 셈: 그러면 이 PC 의 앱이 그 프로그램에 말을 걸게 됨</summary>
+    public static string Taken(int port)
+    {
+        try { if (System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(x => x.Port == port)) return L.S($"{port} 포트를 다른 프로그램이 쓰고 있습니다.", $"Port {port} is used by another program."); } catch { }
+        try { using var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp); s.Bind(new IPEndPoint(IPAddress.Loopback, port)); return null; } catch (System.Net.Sockets.SocketException ex) { return ex.SocketErrorCode == System.Net.Sockets.SocketError.AccessDenied ? L.S($"{port} 포트는 Windows 가 따로 잡아 둔 번호라 쓸 수 없습니다.", $"Port {port} is reserved by Windows.") : L.S($"{port} 포트를 쓸 수 없습니다: ", $"Port {port} cannot be used: ") + ex.Message; }
+    }
     public void Start()
     {
         lock (_lk)
         {
-            Stop(); Certificate ??= Cert.Load(h.Cfg); Fingerprint = Cert.Print(Certificate); var c = h.Cfg; Error = "";
+            Stop(); Certificate ??= Cert.Load(h.Cfg); Fingerprint = Cert.Print(Certificate); var c = h.Cfg; string err = null; for (int i = 0; i < 12 && (err = Taken(c.Port)) != null; i++) Thread.Sleep(250);   // 업데이트나 다시 켜기로 앞의 RackUp 이 막 닫는 중일 수 있음
+            bool wan = c.Remote && c.Wan;
+            if (err == null) { string no = wan ? Taken(c.WanPort) : null; if (Open(c.Port, false, wan && no == null) is { } bad) err = bad; else { LivePort = c.Port; Error = no == null ? "" : L.S("인터넷용 문을 열지 못했습니다. ", "The internet door could not be opened. ") + no; } }
+            if (err != null)
+            {
+                Log.Write("web: " + err); int p = FreePort(); if (Open(p, true, false) is { } bad) { LivePort = c.Port; Error = err + " " + bad; } else { LivePort = p; Error = err + L.S(" 다른 기기는 들어올 수 없습니다. 설정 › 연결에서 포트를 바꾸거나 그 프로그램을 끄세요.", " Other devices cannot connect. Change the port in Settings › Connection, or close that program."); }
+            }
+            // 자리가 나면 저절로 다시 엶
+            _again?.Dispose(); _again = Error.Length == 0 ? null : new Timer(_ => { if (Error.Length > 0 && (LivePort != c.Port || !Running ? Taken(c.Port) : Taken(c.WanPort)) == null) { Log.Write("web: port is free again"); h.Rebind(); } }, null, 8000, 8000);
+        }
+    }
+    string Open(int port, bool here, bool wan)
+    {
+            var c = h.Cfg;
             var b = WebApplication.CreateEmptyBuilder(new WebApplicationOptions()); b.WebHost.UseKestrelCore();
             b.WebHost.ConfigureKestrel(o =>
             {
                 o.AddServerHeader = false; o.Limits.MaxRequestBodySize = 1 << 20; o.Limits.MaxConcurrentConnections = 300; o.Limits.MaxConcurrentUpgradedConnections = 100; o.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10); o.Limits.MaxRequestHeadersTotalSize = 16384; o.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(75);
                 void Door(ListenOptions l, Net? force) { l.Protocols = HttpProtocols.Http1AndHttp2; l.Use(next => k => Gate(next, k, force)); l.UseHttps(x => { x.ServerCertificate = Certificate; x.SslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13; x.HandshakeTimeout = TimeSpan.FromSeconds(8); }); }
-                bool any = c.Remote && Environment.GetEnvironmentVariable("RACKUP_BIND") != "127.0.0.1";   // 시험: 이 PC 밖으로 열지 않음
+                bool any = !here && c.Remote && Environment.GetEnvironmentVariable("RACKUP_BIND") != "127.0.0.1";   // 시험: 이 PC 밖으로 열지 않음
                 void Listen(int port, Net? f) { if (any) o.ListenAnyIP(port, l => Door(l, f)); else o.ListenLocalhost(port, l => Door(l, f)); }
-                Listen(c.Port, null); if (c.Remote && c.Wan) Listen(c.WanPort, Net.Wan);
+                Listen(port, null); if (wan) Listen(c.WanPort, Net.Wan);
                 if (c.P2p) { P2pPort = FreePort(); o.Listen(IPAddress.Loopback, P2pPort, l => Door(l, Net.P2p)); } else P2pPort = 0;
             });
             var a = b.Build(); a.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(20) }); a.Run(Handle);
-            try { a.StartAsync().GetAwaiter().GetResult(); _app = a; Log.Write($"web on :{c.Port}{(c.Remote ? " (remote)" : " (this PC only)")}"); }
-            catch (Exception ex) { Error = ex.GetBaseException() is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse } || ex is IOException ? L.S($"{c.Port} 포트를 다른 프로그램이 쓰고 있습니다.", $"Port {c.Port} is used by another program.") : ex.GetBaseException().Message; Log.Write("web: " + ex.GetBaseException().Message); try { a.DisposeAsync().AsTask().Wait(3000); } catch { } if (App.AsService) _ = Task.Run(async () => { await Task.Delay(5000); if (_app == null) Start(); }); }
-        }
+            try { a.StartAsync().GetAwaiter().GetResult(); _app = a; Log.Write($"web on :{port}{(here ? " (stand-in, this PC only)" : c.Remote ? " (remote)" : " (this PC only)")}"); return null; }
+            catch (Exception ex) { Log.Write("web: " + ex.GetBaseException().Message); try { a.DisposeAsync().AsTask().Wait(3000); } catch { } return ex.GetBaseException() is System.Net.Sockets.SocketException { SocketErrorCode: System.Net.Sockets.SocketError.AddressAlreadyInUse } || ex is IOException ? L.S($"{port} 포트를 다른 프로그램이 쓰고 있습니다.", $"Port {port} is used by another program.") : ex.GetBaseException().Message; }
     }
     static int FreePort() { using var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp); s.Bind(new IPEndPoint(IPAddress.Loopback, 0)); return ((IPEndPoint)s.LocalEndPoint).Port; }
-    public void Stop() { lock (_lk) { var a = _app; _app = null; if (a == null) return; try { using var c = new CancellationTokenSource(1500); a.StopAsync(c.Token).Wait(3000); a.DisposeAsync().AsTask().Wait(3000); } catch { } } }
+    public void Stop() { lock (_lk) { _again?.Dispose(); _again = null; var a = _app; _app = null; if (a == null) return; try { using var c = new CancellationTokenSource(1500); a.StopAsync(c.Token).Wait(3000); a.DisposeAsync().AsTask().Wait(3000); } catch { } } }
     /// <summary>파이프는 웹 서버보다 먼저 열리므로, 지문을 알려 주기 전에 문이 열리기를 기다림 (빈 지문을 받은 앱이 자기 PC 를 거절하던 까닭)</summary>
     public void WaitReady(int ms) { long end = Environment.TickCount64 + ms; while (_app == null && Error.Length == 0 && Environment.TickCount64 < end) Thread.Sleep(50); if (Fingerprint.Length == 0) throw new Fail("busy", L.S("아직 켜지는 중입니다.", "Still starting.")); }
     public void SetCertificate(X509Certificate2 c) { Certificate = c; Start(); }
@@ -56,13 +76,19 @@ public sealed class Web(Host h)
         if (res.IsCompleted && res.Buffer.IsEmpty) return; byte first = res.Buffer.FirstSpan[0];
         if (first != 0x16)
         {
-            var t = Encoding.ASCII.GetString(res.Buffer.Slice(0, Math.Min(2048, res.Buffer.Length))); k.Transport.Input.AdvanceTo(res.Buffer.End); var m = System.Text.RegularExpressions.Regex.Match(t, @"^(GET|HEAD) (/[^\s]*) HTTP/1\.[01]\r\n(?:.*\r\n)*?Host: ([A-Za-z0-9.\-\[\]:]{1,260})\r\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
-            var a = m.Success && HostOk(m.Groups[3].Value) ? $"HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{m.Groups[3].Value}/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"; await k.Transport.Output.WriteAsync(Encoding.ASCII.GetBytes(a)); return;
+            // 요청이 두 조각으로 나뉘어 올 수 있음: 머리글이 끝날 때까지 읽음 (첫 조각만 보고 끊으면 주소만 친 사람은 빈 화면을 봄)
+            string t = ""; using (var slow = new CancellationTokenSource(5000)) while (true) { t = Encoding.ASCII.GetString(res.Buffer.Slice(0, Math.Min(8192, res.Buffer.Length))); if (res.IsCompleted || t.Contains("\r\n\r\n") || res.Buffer.Length >= 8192) { k.Transport.Input.AdvanceTo(res.Buffer.End); break; } k.Transport.Input.AdvanceTo(res.Buffer.Start, res.Buffer.End); try { res = await k.Transport.Input.ReadAsync(slow.Token); } catch (OperationCanceledException) { k.Abort(); return; } }
+            var m = System.Text.RegularExpressions.Regex.Match(t, @"^(GET|HEAD) (/[^\s]*) HTTP/1\.[01]\r\n(?:.*\r\n)*?Host: ([A-Za-z0-9.\-\[\]:]{1,260})\r\n", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var a = m.Success && HostOk(m.Groups[3].Value) ? $"HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{m.Groups[3].Value}{(System.Text.RegularExpressions.Regex.IsMatch(m.Groups[2].Value, @"^/(?!/)[\w\-./?=&%~+]{0,1000}$") ? m.Groups[2].Value : "/")}\r\nCache-Control: no-store\r\nContent-Length: 0\r\nConnection: close\r\n\r\n" : Plain(m.Success ? 421 : 400, m.Success ? NoName : L.S("이 주소는 https:// 로 여세요.", "Open this address with https://.")); await k.Transport.Output.WriteAsync(Encoding.UTF8.GetBytes(a)); return;
         }
         k.Transport.Input.AdvanceTo(res.Buffer.Start, res.Buffer.Start);   // 읽지 않은 것으로 되돌림 → TLS 가 처음부터 읽음
         Interlocked.Increment(ref _conns); try { await next(k); } finally { Interlocked.Decrement(ref _conns); }
     }
 
+    static string NoName => L.S("이 이름으로는 접속할 수 없습니다. 주소(IP)로 접속하거나, PC 의 설정 › 연결에서 이 이름을 허용하세요.", "This name is not allowed. Use the IP address, or allow the name in Settings › Connection on the PC.");
+    /// <summary>제목이 있는 짧은 안내 쪽 (제목이 없으면 탭에 주소만 남아 멈춘 것처럼 보임)</summary>
+    static string Html(string s) => "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" content=\"light dark\"><title>RackUp</title></head><body><h1>RackUp</h1><p>" + WebUtility.HtmlEncode(s) + "</p></body></html>";
+    static string Plain(int code, string s) { var b = Html(s); return $"HTTP/1.1 {code} RackUp\r\nContent-Type: text/html; charset=utf-8\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'\r\nContent-Length: {Encoding.UTF8.GetByteCount(b)}\r\nConnection: close\r\n\r\n{b}"; }
     /// <summary>주소창에 친 이름이 이 PC 인지. IP 는 괜찮고(다른 이름을 이 PC 로 돌리는 공격은 이름을 쓴다), 이름은 아는 것만</summary>
     public bool HostOk(string host)
     {
@@ -83,7 +109,7 @@ public sealed class Web(Host h)
         Headers(p, path); bool api = path.StartsWith("/api/") || path.StartsWith("/ws/");
         try
         {
-            if (!HostOk(q.Host.Value)) { p.StatusCode = 421; await Text(p, L.S("이 이름으로는 접속할 수 없습니다. 주소(IP)로 접속하거나, PC 의 설정 › 연결에서 이 이름을 허용하세요.", "This name is not allowed. Use the IP address, or allow the name in Settings › Connection on the PC.")); return; }
+            if (!HostOk(q.Host.Value)) { p.StatusCode = 421; await Text(p, api ? NoName : Html(NoName), !api); return; }
             if (!api) { await Static(x, path); return; }
             if ((q.Method is not ("GET" or "HEAD") || path.StartsWith("/ws/")) && !OriginOk(q)) { h.Audit.Add("?", ip.ToString(), tag.Net.Key(), "blocked.origin", U.Clean(q.Headers.Origin, 100), false); await Err(p, 403, new Fail("origin", L.S("다른 사이트에서 보낸 요청이라 막았습니다.", "Blocked: the request came from another site."))); return; }
             var s = h.Auth.Find(Token(q), tag.Net); if (s != null) L.Lang = q.Headers["X-Lang"].ToString() is { Length: > 0 } sl ? sl : s.Lang ?? L.Lang;
@@ -122,7 +148,7 @@ public sealed class Web(Host h)
     static async Task<Obj> Body(HttpRequest q) { if (q.ContentLength is 0) return new(); if (q.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true) throw new Fail("args", "content-type"); if (q.ContentLength > 4 << 20) throw new Fail("args", "size"); Limit(q.HttpContext, 4 << 20); using var r = new StreamReader(q.Body, Encoding.UTF8); return Json.ParseObj(await r.ReadToEndAsync()); }
     static async Task Send(HttpResponse p, int code, Obj o) { p.StatusCode = code; p.ContentType = "application/json; charset=utf-8"; var b = Encoding.UTF8.GetBytes(Json.Write(o)); p.ContentLength = b.Length; await p.Body.WriteAsync(b); }
     static Task Err(HttpResponse p, int code, Fail f) => Send(p, code, new Obj("ok", false, "code", f.Code, "error", f.Message, "extra", f.Extra));
-    static async Task Text(HttpResponse p, string s) { p.ContentType = "text/plain; charset=utf-8"; await p.WriteAsync(s); }
+    static async Task Text(HttpResponse p, string s, bool html = false) { p.ContentType = html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"; var b = Encoding.UTF8.GetBytes(s); p.ContentLength = b.Length; if (p.HttpContext.Request.Method != "HEAD") await p.Body.WriteAsync(b); }
 
     // ── 정적 파일 (exe 안에 들어 있음) ──
     static readonly Dictionary<string, (byte[] b, string etag, string type)> Assets = Load();
@@ -133,7 +159,7 @@ public sealed class Web(Host h)
     static async Task Static(HttpContext x, string path)
     {
         var p = x.Response; if (x.Request.Method is not ("GET" or "HEAD")) { p.StatusCode = 405; return; } if (path == "/") path = "/index.html"; var dev = Environment.GetEnvironmentVariable("RACKUP_WEB"); (byte[] b, string etag, string type) a;
-        if (!Assets.TryGetValue(path, out a)) { p.StatusCode = 404; await Text(p, "404"); return; } if (!string.IsNullOrEmpty(dev) && File.Exists(dev + path)) { a.b = File.ReadAllBytes(dev + path); a.etag = "\"" + U.Now + "\""; }
+        if (!Assets.TryGetValue(path, out a)) { p.StatusCode = 404; await Text(p, Html(L.S("그런 쪽이 없습니다.", "No such page.")), true); return; } if (!string.IsNullOrEmpty(dev) && File.Exists(dev + path)) { a.b = File.ReadAllBytes(dev + path); a.etag = "\"" + U.Now + "\""; }
         p.Headers.CacheControl = "no-cache"; p.Headers.ETag = a.etag; if (x.Request.Headers.IfNoneMatch == a.etag) { p.StatusCode = 304; return; } p.ContentType = a.type; p.ContentLength = a.b.Length; if (x.Request.Method == "GET") await p.Body.WriteAsync(a.b);
     }
 
@@ -150,7 +176,7 @@ public sealed class Web(Host h)
     {
         bool far = tag.Net == Net.Wan; var o = new Obj("app", "RackUp", "version", far && s == null ? "" : App.Version, "name", far && s == null ? "RackUp" : h.Cfg.ShownName, "net", tag.Net.Key(), "ask", h.Cfg.AskNew && !far, "password", h.Cfg.Accounts.Count > 0, "open", h.Auth.OpenRole(tag.Net, ip, tag.Gateway).Key(), "fp", Fingerprint, "demo", App.Demo, "win", App.Win || App.Demo); if (s != null) { o["me"] = Me(s); o["boot"] = h.PLog.Boot; } await Send(x.Response, 200, o);
     }
-    Obj Me(Session s) => new("id", s.Id, "name", s.Name, "role", s.Role.Key(), "net", s.Net.Key(), "via", s.Via, "trust", s.Trust, "csrf", s.Csrf, "term", s.Term, "files", s.Files, "apps", s.Apps || s.Via == "ticket", "auto", s.Auto || s.Via == "ticket", "progs", s.Progs || s.Via == "ticket", "confirm", h.Auth.ConfirmMode(s), "proven", h.Auth.Proven(s), "accounts", h.Cfg.Accounts.Count > 0, "account", s.Account, "helper", h.Helper.Ready || Win.N.IsAdmin, "service", App.AsService, "labs", h.Cfg.Labs, "openNow", h.Cfg.OpenNets.Count > 0, "wan", h.Cfg.Remote && (h.Cfg.Wan || h.Cfg.Upnp),
+    Obj Me(Session s) => new("id", s.Id, "name", s.Name, "role", s.Role.Key(), "net", s.Net.Key(), "via", s.Via, "trust", s.Trust, "csrf", s.Csrf, "term", s.Term, "files", s.Files, "apps", s.Apps || s.Via == "ticket", "auto", s.Auto || s.Via == "ticket", "progs", s.Progs || s.Via == "ticket", "confirm", h.Auth.ConfirmMode(s), "proven", h.Auth.Proven(s), "accounts", h.Cfg.Accounts.Count > 0, "account", s.Account, "helper", h.Helper.Ready || Win.N.IsAdmin, "service", App.AsService, "labs", h.Cfg.Labs, "openNow", h.Cfg.OpenNets.Count > 0, "err", s.Role >= Role.Admin && Error.Length > 0 ? Error : null, "wan", h.Cfg.Remote && (h.Cfg.Wan || h.Cfg.Upnp),
         "modules", Modules.All.Where(m => Modules.Here(m.Id)).Select(m => new Obj("id", m.Id, "ko", m.Ko, "en", m.En, "on", h.Cfg.IsOn(m.Id))).ToList());
     static CookieOptions Ck(TimeSpan? age) => new() { Secure = true, HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/", MaxAge = age };
     async Task In(HttpContext x, Session s, string dev)
@@ -191,7 +217,7 @@ public sealed class Web(Host h)
     }
     async Task Up(HttpContext x, Ctx c)
     {
-        FileRight(c, Role.Operate); if (Demo.On) throw new Fail("demo", L.S("예시 화면입니다.", "This is a demo.")); Limit(x, 70L << 20); var q = x.Request.Query; if (!long.TryParse(q["off"], out var off) || off < 0) throw new Fail("args", "off"); bool end = q["end"] == "1"; var r = await Agent.Upload(h, q["dir"], q["name"], off, end, x.Request.Body, x.RequestAborted); if (end) c.H.Audit.Add(c.Who, c.Ip, c.NetKey, "file.up", q["dir"] + "/" + q["name"], true); await Send(x.Response, 200, new Obj("ok", true, "data", r));
+        FileRight(c, Role.Operate); if (Demo.On) throw new Fail("demo", L.S("예시 화면입니다.", "This is a demo.")); Limit(x, 70L << 20); var q = x.Request.Query; if (!long.TryParse(q["off"], out var off) || off < 0) throw new Fail("args", "off"); bool end = q["end"] == "1"; string id = q["id"].ToString() is { Length: > 0 and < 60 } t ? t : null, tag = id ?? c.S.Id; if (q["stop"] == "1") { Agent.Drop(h, q["dir"], q["name"], tag); await Send(x.Response, 200, new Obj("ok", true)); return; } long size = long.TryParse(q["size"], out var sz) && sz >= 0 ? sz : -1; var r = await Agent.Upload(h, q["dir"], q["name"], off, end, x.Request.Body, x.RequestAborted, tag, size, id != null); if (end) c.H.Audit.Add(c.Who, c.Ip, c.NetKey, "file.up", q["dir"] + "/" + q["name"], true); await Send(x.Response, 200, new Obj("ok", true, "data", r));
     }
 
     // ── 실시간 (상태 · 프로세스 · 알림) ──
@@ -243,5 +269,5 @@ public sealed class Web(Host h)
         try { var b = new byte[65536]; while (ws.State == WebSocketState.Open) { var r = await ws.ReceiveAsync(b, ct.Token); if (r.MessageType == WebSocketMessageType.Close) break; if (r.MessageType == WebSocketMessageType.Binary) t.Write(b.AsSpan(0, r.Count)); else if (Json.TryObj(Encoding.UTF8.GetString(b, 0, r.Count)) is { } m && m.Has("c")) t.Resize(m.Int("c", 80), m.Int("r", 24)); } } catch { }
         finally { ct.Cancel(); Interlocked.Decrement(ref _terms); Interlocked.Decrement(ref c.S.Sockets); h.Audit.Add(c.Who, c.Ip, c.NetKey, "term.close", U.Dur(U.Now - at), true); }
     }
-    public Obj State() => new("on", Running, "error", Error, "port", h.Cfg.Port, "fp", Fingerprint, "conns", _conns, "certFrom", Certificate?.NotBefore.ToString("yyyy-MM-dd"), "certTo", Certificate?.NotAfter.ToString("yyyy-MM-dd"), "certSelf", Certificate?.Subject == Certificate?.Issuer);
+    public Obj State() => new("on", Running && LivePort == h.Cfg.Port, "error", Error, "port", h.Cfg.Port, "live", LivePort, "fp", Fingerprint, "conns", _conns, "certFrom", Certificate?.NotBefore.ToString("yyyy-MM-dd"), "certTo", Certificate?.NotAfter.ToString("yyyy-MM-dd"), "certSelf", Certificate?.Subject == Certificate?.Issuer);
 }

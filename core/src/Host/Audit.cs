@@ -6,10 +6,23 @@ namespace RackUp;
 
 public sealed class Audit
 {
-    readonly object _lk = new(); readonly string _p; string _last = "";
+    readonly object _lk = new(); readonly string _p; string _last = ""; bool _torn;
     const long MaxBytes = 5 << 20; const int Keep = 5;
     public event Action<Obj> Added;
-    public Audit(string path) { _p = path; try { if (File.Exists(_p)) _last = Json.TryObj(File.ReadLines(_p).LastOrDefault() ?? "")?.Str("h") ?? ""; } catch { } }
+    public Audit(string path)
+    {
+        _p = path; bool cut = Mend(); Last(); if (cut) Add("RackUp", "", "", "log.cut", "", true, L.S("적다가 꺼져 끝나지 않은 마지막 줄을 뺐습니다.", "Dropped an unfinished last line left by a sudden stop."));
+    }
+    /// <summary>쓰다가 꺼지면 마지막 줄이 반만 남음: 다음 줄이 거기에 붙어 버리고 '바뀐 흔적'으로 보이던 것. 줄바꿈 뒤의 토막을 잘라 냄</summary>
+    bool Mend()
+    {
+        try
+        {
+            if (!File.Exists(_p)) return false; using var f = new FileStream(_p, FileMode.Open, FileAccess.ReadWrite, FileShare.Read); long n = f.Length; if (n == 0) return false; var b = new byte[(int)Math.Min(n, 65536)]; f.Position = n - b.Length; f.ReadExactly(b); if (b[^1] == (byte)'\n') return false; int i = Array.LastIndexOf(b, (byte)'\n'); f.SetLength(n - b.Length + i + 1); return true;
+        }
+        catch (Exception ex) { Log.Write("audit: " + ex.Message); return false; }
+    }
+    void Last() { try { if (File.Exists(_p)) _last = Json.TryObj(File.ReadLines(_p).LastOrDefault() ?? "")?.Str("h") ?? ""; } catch { } }
 
     static string Chain(string prev, Obj o) { o.Remove("h"); return U.Hex(SHA256.HashData(Encoding.UTF8.GetBytes(prev + Json.Write(o))))[..32]; }
     public void Add(string who, string ip, string net, string act, string target, bool ok, string note = null)
@@ -21,9 +34,8 @@ public sealed class Audit
             try
             {
                 var fi = new FileInfo(_p);
-                if (fi.Exists && fi.Length > MaxBytes) { for (int i = Keep - 1; i >= 1; i--) if (File.Exists(_p + "." + i)) File.Move(_p + "." + i, _p + "." + (i + 1), true); File.Move(_p, _p + ".1", true); }
-                var h = Chain(_last, o); o["h"] = h; _last = h;
-                File.AppendAllText(_p, Json.Write(o) + "\n");
+                if (fi.Exists && fi.Length > MaxBytes) { for (int i = Keep - 1; i >= 1; i--) if (File.Exists(_p + "." + i)) File.Move(_p + "." + i, _p + "." + (i + 1), true); File.Move(_p, _p + ".1", true); } if (_torn) { Mend(); _torn = false; }
+                var h = Chain(_last, o); o["h"] = h; _torn = true; File.AppendAllText(_p, Json.Write(o) + "\n"); _torn = false; _last = h;   // 다 적힌 뒤에만 다음 줄의 바탕이 됨
             }
             catch (Exception ex) { Log.Write("audit: " + ex.Message); }
         }

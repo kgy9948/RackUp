@@ -26,7 +26,14 @@ data class Proc(val pid: Int, val start: Long, val name: String, val desc: Strin
 class Pc(val id: String) {
     var name by mutableStateOf(""); var addrs by mutableStateOf(listOf<String>()); var fp = ""; var macs by mutableStateOf(listOf<String>())
     /** 계속 쓰는 표(없으면 한 번짜리 접속) · 지금 접속 */
-    @Volatile var device = ""; @Volatile var ses = ""; @Volatile var addr = ""
+    @Volatile var device = ""
+    /** 잠긴 채로의 표. 키 저장소가 잠깐 답하지 않아도(켜진 직후 등) 저장된 표를 빈칸으로 덮지 않게 들고 있음 */
+    @Volatile var sealed = ""; @Volatile private var sealedOf = ""
+    private fun lock(): String { if (device.isEmpty()) return sealed; if (sealed.isNotEmpty() && sealedOf == device) return sealed; val s = Vault.seal(device); if (s.isNotEmpty()) { sealed = s; sealedOf = device }; return s }
+    /** 표를 버림: PC 가 이 휴대폰을 잊었을 때만 */
+    fun forget() { device = ""; ses = ""; sealed = ""; sealedOf = "" }
+    fun unlock() { if (device.isEmpty() && sealed.isNotEmpty()) { device = Vault.open(sealed); sealedOf = device } }
+    @Volatile var ses = ""; @Volatile var addr = ""
     var role by mutableStateOf(""); var trust by mutableStateOf("once"); var term by mutableStateOf(false); var files by mutableStateOf(false); var apps by mutableStateOf(false); var off by mutableStateOf(setOf<String>()); var win by mutableStateOf(true)
     /** 그 PC 의 RackUp 판 (빈칸 = 아직 모름). 없는 기능의 쪽을 숨기는 데 씀 */
     var ver by mutableStateOf(""); fun since(v: String) = ver.isNotEmpty() && Droid.atLeast(ver, v)
@@ -44,16 +51,16 @@ class Pc(val id: String) {
     var powerTurn by mutableIntStateOf(0); var nowTurn by mutableIntStateOf(0); var progTurn by mutableIntStateOf(0); var autoTurn by mutableIntStateOf(0); var memTurn by mutableIntStateOf(0); var careTurn by mutableIntStateOf(0)
     var live by mutableStateOf(false)
 
-    val linked get() = device.isNotEmpty() || ses.isNotEmpty()
+    val linked get() = device.isNotEmpty() || sealed.isNotEmpty() || ses.isNotEmpty()
     val on get() = seen.st == St.ON
     val operate get() = role == "operate" || role == "admin"; val admin get() = role == "admin"
     fun has(module: String) = module !in off
 
-    fun json() = obj("id" to id, "name" to name, "addrs" to addrs, "fp" to fp, "macs" to macs, "device" to Vault.seal(device), "ses" to Vault.seal(ses), "addr" to addr, "role" to role, "trust" to trust, "term" to term, "files" to files, "apps" to apps, "off" to off.toList(), "win" to win, "ver" to ver, "tell" to tell, "alertAt" to alertAt, "lost" to lost,
+    fun json() = obj("id" to id, "name" to name, "addrs" to addrs, "fp" to fp, "macs" to macs, "device" to lock(), "ses" to Vault.seal(ses), "addr" to addr, "role" to role, "trust" to trust, "term" to term, "files" to files, "apps" to apps, "off" to off.toList(), "win" to win, "ver" to ver, "tell" to tell, "alertAt" to alertAt, "lost" to lost,
         "st" to seen.st.name, "since" to seen.since, "boot" to seen.boot, "said" to seen.said, "last" to seen.last)
     companion object {
         fun of(o: JSONObject) = Pc(o.str("id")).apply {
-            name = o.str("name"); addrs = o.strs("addrs"); fp = o.str("fp"); macs = o.strs("macs"); device = Vault.open(o.str("device")); ses = Vault.open(o.str("ses")); addr = o.str("addr"); role = o.str("role"); trust = o.str("trust"); term = o.yes("term"); files = o.yes("files"); apps = o.yes("apps"); off = o.strs("off").toSet(); win = o.optBoolean("win", true); ver = o.str("ver"); tell = o.optBoolean("tell", true); alertAt = o.long("alertAt"); lost = o.yes("lost") || !linked
+            name = o.str("name"); addrs = o.strs("addrs"); fp = o.str("fp"); macs = o.strs("macs"); sealed = o.str("device"); unlock(); ses = Vault.open(o.str("ses")); addr = o.str("addr"); role = o.str("role"); trust = o.str("trust"); term = o.yes("term"); files = o.yes("files"); apps = o.yes("apps"); off = o.strs("off").toSet(); win = o.optBoolean("win", true); ver = o.str("ver"); tell = o.optBoolean("tell", true); alertAt = o.long("alertAt"); lost = o.yes("lost") || !linked
             seen = Seen(runCatching { St.valueOf(o.str("st")) }.getOrDefault(St.NEW), o.long("since"), o.long("boot"), o.strOrNull("said"), o.long("last"))
         }
     }
@@ -71,6 +78,8 @@ object Vault {
 /** 파일 하나를 통째로 (쓰다 끊겨도 옛것이 남게) */
 class Keep(c: Context, name: String) {
     private val f = File(c.filesDir, name); private val tmp = File(c.filesDir, "$name.new")
-    @Synchronized fun read(): JSONArray = runCatching { JSONArray(f.readText()) }.getOrElse { JSONArray() }
-    @Synchronized fun write(a: JSONArray) { runCatching { tmp.outputStream().use { it.write(a.toString().toByteArray()); it.fd.sync() }; if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) } }.onFailure { Log.add("save: ${it.message}") } }
+    private val bak = File(c.filesDir, "$name.bak")
+    /** 깨졌으면 바로 앞의 것으로 */
+    @Synchronized fun read(): JSONArray = runCatching { JSONArray(f.readText()) }.getOrElse { if (f.exists()) Log.add("broken ${f.name}"); runCatching { JSONArray(bak.readText()) }.getOrElse { JSONArray() } }
+    @Synchronized fun write(a: JSONArray) { runCatching { tmp.outputStream().use { it.write(a.toString().toByteArray()); it.fd.sync() }; if (f.exists()) runCatching { JSONArray(f.readText()); f.copyTo(bak, true) }; if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) } }.onFailure { Log.add("save: ${it.message}") } }
 }

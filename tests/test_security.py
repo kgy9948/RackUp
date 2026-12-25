@@ -50,7 +50,7 @@ with Host(P, {"remote": True, "wan": True}) as h:
         s, b = v.op("task.act", path="\\Backup photos", act="delete", confirm=True); check(role + " no task delete", s == 403 or role == "operate", b)
     # ── 기억한 기기 ──
     s, b = Client(P, app=True).auth("device", device="A" * 43); check("unknown device", s == 401); d = Client(P, app=True); s, b = d.auth("device", device=n.device); check("remembered device", s == 200 and b["me"]["via"] == "device", b)
-    m = Client(P, app=True); s, b = m.auth("pin", pin=grant(h, trust="multi", uses=2), name="twice"); tok = b["device"]; s, b = Client(P, app=True).auth("device", device=tok); check("multi 2nd use", s == 200, b); s, b = Client(P, app=True).auth("device", device=tok); check("multi 3rd use refused", s == 401, b)
+    m = Client(P, app=True); s, b = m.auth("pin", pin=grant(h, trust="multi", uses=2), name="twice"); tok = b["device"]; s, b = Client(P, app=True).auth("device", device=tok); check("multi 2nd use", s == 200, b); time.sleep(9); s, b = Client(P, app=True).auth("device", device=tok); check("multi 3rd use refused", s == 401, b)
     devs = h.op("dev.list")["devices"]; ph = [x for x in devs if x["name"] == "phone"][0]; check("hash not shown", "hash" not in ph); h.op("dev.set", {"id": ph["id"], "nets": ["lan"]}); s, b = d.op("sys.info"); check("changed device is signed out", s == 401, s); s, b = Client(P, app=True).auth("device", device=n.device); check("device network limit", s == 403 and b["code"] == "net", b)
     h.op("dev.del", {"id": ph["id"]}); s, b = Client(P, app=True).auth("device", device=n.device); check("removed device", s == 401)
     # ── 연결 요청 → 허용 → PIN ──

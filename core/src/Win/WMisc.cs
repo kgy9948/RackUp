@@ -114,7 +114,7 @@ public static unsafe class WPower
     [DllImport("user32.dll", SetLastError = true)] static extern bool ExitWindowsEx(uint f, uint r);
     /// <summary>끄기 · 다시 시작은 Windows 의 예약을 써서 PC 화면에도 안내가 나옴</summary>
     public static void Shutdown(bool reboot, int secs, bool force, string msg) { N.Privilege("SeShutdownPrivilege"); if (!InitiateSystemShutdownExW(null, msg, (uint)secs, force, reboot, 0x80000000 | 0x40000)) throw N.Err(); }
-    public static bool Abort() { N.Privilege("SeShutdownPrivilege"); return AbortSystemShutdownW(null); }
+    public static bool Abort() { N.Privilege("SeShutdownPrivilege"); return AbortSystemShutdownW(null) || Marshal.GetLastWin32Error() == 1116; }   // 1116 = 이미 누가 취소함
     public static void Now(string act)
     {
         switch (act)

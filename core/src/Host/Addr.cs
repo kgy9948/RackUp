@@ -19,6 +19,12 @@ public static class Addr
         try { a = Plain(a); if (!cidr.Contains('/')) return IPAddress.TryParse(cidr, out var one) && Plain(one).Equals(a); return IPNetwork.TryParse(cidr, out var n) && n.BaseAddress.AddressFamily == a.AddressFamily && n.Contains(a); }
         catch { return false; }
     }
+    /// <summary>친 그대로의 범위(198.51.100.7/24 · 198.51.100.9)를 바른 모양(198.51.100.0/24 · 198.51.100.9/32)으로. 아니면 null</summary>
+    public static string Cidr(string s)
+    {
+        s = (s ?? "").Trim(); int i = s.IndexOf('/'); if (!IPAddress.TryParse(i < 0 ? s : s[..i], out var a)) return null; a = Plain(a); var b = a.GetAddressBytes(); int n = b.Length * 8; if (i >= 0 && (!int.TryParse(s[(i + 1)..], out n) || n < 0 || n > b.Length * 8)) return null;
+        for (int k = 0; k < b.Length * 8; k++) if (k >= n) b[k / 8] &= (byte)~(0x80 >> (k % 8)); return new IPAddress(b) + "/" + n;
+    }
     static readonly string[] Priv = { "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "fc00::/7", "fe80::/10" };
     public static bool IsPrivate(IPAddress a) => Priv.Any(c => InCidr(a, c));
     public static bool IsTailscale(IPAddress a) => InCidr(a, "100.64.0.0/10") || InCidr(a, "fd7a:115c:a1e0::/48");

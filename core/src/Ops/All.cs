@@ -58,7 +58,7 @@ public static partial class Ops
         Add("clean.run", "clean", A, (c, a) => { var ids = a.Strs("ids"); if (ids.Count == 0) throw new Fail("args", L.S("지울 것을 고르세요.", "Pick what to delete.")); return c.H.Jobs.Start("junkrun", L.S("찌꺼기 정리", "Junk clean-up"), j => Clean.JunkClean(j, ids)).ToObj(); }, danger: true);
         Add("clean.large", "clean", O, (c, a) => { var r = Vol(a); long m = a.Long("min", 100 << 20); return c.H.Jobs.Start("large", L.S("큰 파일 ", "Large files ") + r, j => Clean.Large(j, r, m)).ToObj(); }, quiet: true);
         Add("clean.dup", "clean", O, (c, a) => { var r = Vol(a); long m = a.Long("min", 1 << 20); return c.H.Jobs.Start("dup", L.S("같은 파일 ", "Duplicates ") + r, j => Clean.Dup(j, r, m)).ToObj(); }, quiet: true);
-        Add("clean.delete", "clean", A, (c, a) => Clean.Delete(c.H.Jobs.Get(a.Str("job")), a.Strs("ids")), danger: true);
+        Add("clean.delete", "clean", A, (c, a) => Clean.Delete(c.H.Jobs.Get(a.Str("job")), a.Strs("ids"), a.Bool("forever")), danger: true);
         Add("job.get", "system", O, (c, a) => c.H.Jobs.Get(a.Str("id")).ToObj(), quiet: true); Add("job.list", "system", O, (c, a) => c.H.Jobs.List(), quiet: true); Add("job.stop", "system", O, (c, a) => { c.H.Jobs.Stop(a.Str("id")); return Ok; }, quiet: true);
         // ── 메모리 ──
         Add("mem.status", "memory", V, (c, a) => W ? WDisks.MemStatus() : LDisks.MemStatus(), prefer: true);
@@ -107,8 +107,8 @@ public static partial class Ops
         Add("power.do", "power", O, (c, a) => c.H.Power.Do(Need(a, "act"), Math.Clamp(a.Int("secs", 30), 0, 86400), a.Bool("force"), c.Who), danger: true); Add("power.cancel", "power", O, (c, a) => c.H.Power.Cancel()); Add("power.state", "power", V, (c, a) => c.H.Power.State());
         // ── 파일 ──
         Add("file.list", "file", V, (c, a) => c.H.Files.List(a.Str("path")), files: true); Add("file.text", "file", V, (c, a) => c.H.Files.Text(Need(a, "path", 2000)), files: true);
-        Add("file.save", "file", O, (c, a) => c.H.Files.SaveText(Need(a, "path", 2000), a.Str("text"), a.Long("time")), files: true); Add("file.mkdir", "file", O, (c, a) => c.H.Files.MkDir(Need(a, "path", 2000), a.Str("name")), files: true);
-        Add("file.rename", "file", O, (c, a) => c.H.Files.Rename(Need(a, "path", 2000), a.Str("name")), files: true); Add("file.delete", "file", O, (c, a) => c.H.Files.Delete(a.Strs("paths")), danger: true, files: true);
+        Add("file.save", "file", O, (c, a) => c.H.Files.SaveText(Need(a, "path", 2000), a.Str("text"), a.Long("time"), a.Str("ver"), a.Bool("utf8")), files: true); Add("file.mkdir", "file", O, (c, a) => c.H.Files.MkDir(Need(a, "path", 2000), a.Str("name")), files: true);
+        Add("file.rename", "file", O, (c, a) => c.H.Files.Rename(Need(a, "path", 2000), a.Str("name")), files: true); Add("file.delete", "file", O, (c, a) => c.H.Files.Delete(a.Strs("paths"), a.Bool("forever")), danger: true, files: true);
         Add("file.paste", "file", O, (c, a) => c.H.Files.Paste(a.Strs("from"), Need(a, "to", 2000), a.Bool("move")), files: true);
         // ── 알림 · 기록 ──
         Add("alert.get", "alert", O, (c, a) => c.H.Alerts.Settings(), quiet: true); Add("alert.set", "alert", A, (c, a) => c.H.Alerts.Set(a)); Add("alert.test", "alert", A, (c, a) => c.H.Alerts.Test()); Add("alert.list", "alert", V, (c, a) => c.H.Alerts.Recent());

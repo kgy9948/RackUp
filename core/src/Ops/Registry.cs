@@ -69,6 +69,8 @@ public static partial class Ops
     static Op Add(string name, string module, Role role, Func<Ctx, Obj, object> run, bool danger = false, bool elevate = false, bool prefer = false, bool local = false, bool files = false, bool quiet = false)
         => _all[name] = new Op { Name = name, Module = module, Role = role, Run = run, Danger = danger, Elevate = elevate || prefer, Prefer = prefer, LocalOnly = local, Files = files, Quiet = quiet };
 
+    /// <summary>설정을 읽고 고쳐 다시 적는 일: 한 번에 하나씩</summary>
+    static readonly HashSet<string> Edits = new() { "host.set", "host.module", "host.ui", "dev.set", "dev.del", "acc.set", "acc.del", "acc.totp", "alert.set", "scene.set", "scene.del", "rule.set", "rule.del", "rule.on", "promise.set", "promise.del", "promise.on", "snap.daily", "prog.set", "prog.watch", "prog.keep", "mem.set", "mem.tune", "now.set", "cfg.import" };
     static readonly HashSet<string> Command = new() { "proc.start", "task.new" };
     /// <summary>모든 길(웹 · 파이프 · 명령줄)이 지나는 한곳</summary>
     public static object Invoke(Ctx c, string name, Obj a)
@@ -81,10 +83,12 @@ public static partial class Ops
         if (op.Files && !c.Local && c.S?.Files == false) throw new Fail("forbidden", L.S("이 기기에는 파일 권한이 없습니다.", "This device has no file permission."));
         // 아무 명령이나 실행하는 것과 같은 일은 터미널과 같은 권한이 있어야 함 (관리자 역할만으로는 안 됨)
         if (Command.Contains(name) && !c.Local && c.S?.Term != true) { Note(c, op, a, false, "no command permission"); throw new Fail("forbidden", L.S("프로그램 실행과 예약 작업 만들기는 '명령 실행'을 허락받은 기기만 할 수 있습니다. PC 앞에서 줄 수 있습니다.", "Only devices allowed to run commands can start programs or create tasks. Give that permission at the PC.")); }
-        if (op.Danger) Sure(c, a);
+        if (op.Danger) Sure(c, a); if (c.H?.Opened is { IsSet: false } w && op.Module != "host") w.Wait(30000);
         try
         {
-            var r = Demo.On ? Demo.Run(op, c, a) : Exec(c, op, a); if (op.Name is "mem.clean" or "mem.trim") c.H?.Mem?.Did(c.Who, r as Obj); if (op.Role >= Role.Operate && !op.Quiet) Note(c, op, a, true); return r;
+            int fails = c.H?.Cfg.Fails ?? 0; object r; if (c.H != null && Edits.Contains(op.Name)) lock (c.H.Cfg.Gate) r = Demo.On ? Demo.Run(op, c, a) : Exec(c, op, a); else r = Demo.On ? Demo.Run(op, c, a) : Exec(c, op, a);
+            if (op.Role >= Role.Operate && c.H?.Cfg is { SaveError: { } se } cf && cf.Fails > fails) throw new Fail("save", L.S($"바뀌었지만 파일에 적지 못했습니다: {se} 저절로 다시 적어 보고, 그 전에 RackUp 을 끄면 사라집니다.", $"Changed, but it could not be written to disk: {se} It keeps trying, and is lost if RackUp closes before that."));
+            if (op.Name is "mem.clean" or "mem.trim") c.H?.Mem?.Did(c.Who, r as Obj); if (op.Role >= Role.Operate && !op.Quiet) Note(c, op, a, true); return r;
         }
         catch (Exception ex) when (op.Role >= Role.Operate && !op.Quiet) { Note(c, op, a, false, ex.Message); throw; }
     }

@@ -18,6 +18,8 @@ using NowKit.UI;
 
 namespace NowKit
 {
+    /// <summary>테마 · 언어 · 배율이 바뀌면 창을 새로 만드는 대신, 같은 창 안에서 내용만 다시 만들 수 있는 창. false 를 돌려주면 창을 바꿔 끼운다</summary>
+    public interface IRebuildHere { bool RebuildHere(); }
     /// <summary>앱 정보 + 9가지 성격 (관리자 · 자동 실행 · 런처 실행 · 런처 관리 · 런처 업데이트 · 자체 업데이트 · 추가 테마 · 클로드 테마 · CLI)</summary>
     public sealed class AppMeta
     {
@@ -392,7 +394,7 @@ namespace NowKit
             {
                 if (f.IsDisposed || !Seen()) return;
                 f.VisibleChanged -= h; f.Resize -= h;
-                NoFlicker.HideForGood(f);   // 옛 모습이 잠깐 보이지 않게
+                if (!(f is IRebuildHere)) NoFlicker.HideForGood(f);   // 옛 모습이 잠깐 보이지 않게
                 f.BeginInvoke(a);
             };
             f.VisibleChanged += h; f.Resize += h;
@@ -409,6 +411,8 @@ namespace NowKit
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log("치명적 오류: " + e.ExceptionObject);
             I18n.Init(Get("lang", "auto"));
             ApplyTheme(); TakeOverDone();
+            // 첫 창도 화면 배율대로: 창의 위 여백(제목 표시줄 높이)은 창 스스로 배율을 정하기 전에 정해짐
+            using (var c = new Control()) T.DpiScale = T.FormScale(c);
             var ctx = new ApplicationContext();
             Form cur = null;
             Action show = null;
@@ -426,7 +430,7 @@ namespace NowKit
             {
                 if (pending || cur == null) return;
                 pending = true;
-                WhenSeen(cur, () => { pending = false; I18n.Init(Get("lang", "auto")); ApplyTheme(); show(); });
+                WhenSeen(cur, () => { pending = false; I18n.Init(Get("lang", "auto")); ApplyTheme(); if (cur is IRebuildHere r && r.RebuildHere()) return; show(); });
             };
             SystemEvents.UserPreferenceChanged += (s, e) =>
             {
@@ -435,6 +439,12 @@ namespace NowKit
                 if (d != T.Cur.Dark) RequestRebuild();
             };
             show();
+            // 이미 켜져 있을 때 또 켜면 그 창을 앞으로. 스스로 맡는 앱(알림 영역에서 도는 앱)은 그대로 둠
+            if (ShowRequested == null) ShowRequested += () =>
+            {
+                var f = cur; if (f == null || f.IsDisposed || !f.IsHandleCreated) return;
+                try { f.BeginInvoke((Action)(() => { if (f.IsDisposed) return; if (!f.Visible) f.Show(); if (f.WindowState == FormWindowState.Minimized) f.WindowState = FormWindowState.Normal; f.Activate(); })); } catch (InvalidOperationException) { }
+            };
             Application.Run(ctx);
         }
 

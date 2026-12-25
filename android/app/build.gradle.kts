@@ -14,8 +14,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // 새 버전을 낼 때마다 둘 다 올림 (versionCode 가 그대로면 업데이트가 설치되지 않음)
-        versionCode = 5
-        versionName = "0.10.0"
+        versionCode = 6
+        versionName = "0.10.2"
         buildConfigField("String", "UPDATE_BASE", "\"" + ((findProperty("updateBase") as String?) ?: "") + "\"")   // 업데이트 시험용 주소 (배포판은 빈칸)
         buildConfigField("boolean", "SELF_UPDATE", "true")
     }

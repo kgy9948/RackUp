@@ -67,6 +67,7 @@ public static class WTasks
         if (string.IsNullOrWhiteSpace(cmd) || cmd.Length > 260 || cmd.Any(char.IsControl)) throw new Fail("args", L.S("실행할 명령은 260자 안으로 넣으세요.", "Keep the command within 260 characters."));
         var a = new List<string> { "/Create", "/TN", @"\RackUp\" + name, "/TR", cmd, "/F" };
         if (when is "daily" or "weekly" or "once" && !TimeOnly.TryParseExact(time, "HH:mm", out _)) throw new Fail("args", L.S("시각은 14:30 처럼 넣으세요.", "Enter the time like 14:30."));
+        if (U.Run(Exe, new[] { "/Query", "/TN", @"\RackUp\" + name }, 30000).code == 0) throw new Fail("exists", L.S("같은 이름의 작업이 이미 있습니다. 다른 이름을 쓰거나 그 작업을 먼저 지우세요.", "There is already a task with that name. Use another name, or delete that task first."));
         switch (when)
         {
             case "daily": a.AddRange(["/SC", "DAILY", "/ST", time]); break;

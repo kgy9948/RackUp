@@ -95,8 +95,42 @@ public static unsafe class WDisks
     public static (long size, long n) Bin() { RB r; r.cb = sizeof(RB); return SHQueryRecycleBinW(null, &r) == 0 ? (r.size, r.n) : (0, 0); }
     public static void EmptyBin() => SHEmptyRecycleBinW(0, null, 7);
 
-    [StructLayout(LayoutKind.Sequential)] struct SHFILEOP { public IntPtr hwnd; public uint func; public char* from, to; public ushort flags; public int aborted; public IntPtr map; public char* title; }
-    [DllImport("shell32.dll")] static extern int SHFileOperationW(SHFILEOP* o);
-    /// <summary>휴지통으로 (창 없이)</summary>
-    public static void Recycle(string path) { fixed (char* p = path + "\0\0") { var o = new SHFILEOP { func = 3, from = p, flags = 0x40 | 0x10 | 0x4 | 0x400 }; int e = SHFileOperationW(&o); if (e != 0 || o.aborted != 0) throw e is 0x78 or 5 ? new NeedAdmin() : new Fail("io", L.S("휴지통으로 옮기지 못했습니다", "Could not move to the Recycle Bin") + $" (0x{e:X})"); } }
+}
+
+/// <summary>휴지통으로 (창 없이). 휴지통에 들어갈 수 없는 것(너무 큼 · 휴지통이 없는 드라이브 · 꺼 둔 휴지통)은 Windows 가 말없이 영영 지워 버리므로,
+/// 지우기 직전에 셸이 알려 주는 표시(TSF_DELETE_RECYCLE_IF_POSSIBLE)를 보고 멈춤</summary>
+public static unsafe class WBin
+{
+    [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr r, int f); [DllImport("ole32.dll")] static extern void CoUninitialize();
+    [DllImport("ole32.dll")] static extern int CoCreateInstance(in Guid c, IntPtr o, int ctx, in Guid i, out IntPtr p);
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] static extern int SHCreateItemFromParsingName(string n, IntPtr b, in Guid i, out IntPtr p);
+    static readonly Guid Cls = new("3ad05575-8857-4850-9277-11b85bdb8e09"), Op = new("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8"), Item = new("43826d1e-e718-42ee-bc55-a1e261c37bfe"), Sink = new("04b0f1a7-9490-44bc-96e1-4296a31252e2"), Unk = new("00000000-0000-0000-c000-000000000046");
+    [ThreadStatic] static bool _nuke, _seen;
+    [UnmanagedCallersOnly] static int Query(IntPtr t, Guid* i, IntPtr* p) { if (*i == Sink || *i == Unk) { *p = t; return 0; } *p = 0; return unchecked((int)0x80004002); }
+    [UnmanagedCallersOnly] static uint Ref(IntPtr t) => 1; [UnmanagedCallersOnly] static int Fine(IntPtr t) => 0;
+    [UnmanagedCallersOnly] static int PreDelete(IntPtr t, uint f, IntPtr item) { _seen = true; if ((f & 0x80) != 0) return 0; _nuke = true; return unchecked((int)0x80004004); }
+    static IntPtr _sink; static IntPtr Mk()
+    {
+        if (_sink != 0) return _sink; var v = (IntPtr*)NativeMemory.Alloc((nuint)(20 * sizeof(IntPtr))); var fine = (IntPtr)(delegate* unmanaged<IntPtr, int>)&Fine; v[1] = fine; for (int i = 4; i < 20; i++) v[i] = fine;
+        v[1] = (IntPtr)(delegate* unmanaged<IntPtr, Guid*, IntPtr*, int>)&Query; v[2] = v[3] = (IntPtr)(delegate* unmanaged<IntPtr, uint>)&Ref; v[12] = (IntPtr)(delegate* unmanaged<IntPtr, uint, IntPtr, int>)&PreDelete; v[0] = (IntPtr)(v + 1); return _sink = (IntPtr)v;
+    }
+    static void Free(IntPtr p) { if (p != 0) ((delegate* unmanaged<IntPtr, uint>)(*(IntPtr**)p)[2])(p); }
+    public static void Recycle(string path)
+    {
+        int e = 0; bool nuke = false, cut = false; var t = new Thread(() => { try { e = Go(path, out nuke, out cut); } catch (Exception ex) { Log.Write("bin: " + ex.Message); e = -1; } }) { IsBackground = true }; t.SetApartmentState(ApartmentState.STA); t.Start(); t.Join();
+        if (nuke) throw new Fail("nobin", L.S("휴지통에 넣을 수 없어 지우지 않았습니다. 휴지통보다 크거나, 휴지통이 없는 드라이브에 있습니다: ", "Not deleted, because it cannot go to the Recycle Bin. It is bigger than the bin, or on a drive without one: ") + Path.GetFileName(path));
+        if (e == unchecked((int)0x80070005) || e == unchecked((int)0x80270022)) throw new NeedAdmin(L.S("권한이 없어 지울 수 없습니다: ", "No permission to delete: ") + Path.GetFileName(path)); if (e == unchecked((int)0x80070020) || e == unchecked((int)0x80270027)) throw new Fail("io", L.S("다른 프로그램이 쓰고 있어 지우지 못했습니다: ", "In use by another program, not deleted: ") + Path.GetFileName(path));
+        if (e < 0 || cut || File.Exists(path) || Directory.Exists(path)) throw new Fail("io", L.S("휴지통으로 옮기지 못했습니다: ", "Could not move to the Recycle Bin: ") + Path.GetFileName(path) + (e < 0 ? $" (0x{e:X8})" : ""));
+    }
+    static int Go(string path, out bool nuke, out bool cut)
+    {
+        nuke = cut = false; _nuke = _seen = false; int co = CoInitializeEx(0, 2 | 4); IntPtr op = 0, it = 0; try
+        {
+            int e = CoCreateInstance(Cls, 0, 1 | 4, Op, out op); if (e < 0) return e; var v = *(IntPtr**)op;
+            // 창 없음(0x614) · 휴지통으로(0x80000). 관리자 확인 창을 띄우는 표시는 넣지 않음
+            if ((e = ((delegate* unmanaged<IntPtr, uint, int>)v[5])(op, 0x614 | 0x80000)) < 0 || (e = SHCreateItemFromParsingName(path, 0, Item, out it)) < 0) return e;
+            if ((e = ((delegate* unmanaged<IntPtr, IntPtr, IntPtr, int>)v[18])(op, it, Mk())) < 0) return e; e = ((delegate* unmanaged<IntPtr, int>)v[21])(op); nuke = _nuke; int ab = 0; ((delegate* unmanaged<IntPtr, int*, int>)v[22])(op, &ab); cut = ab != 0; return nuke ? 0 : e;
+        }
+        finally { Free(it); Free(op); if (co >= 0) CoUninitialize(); }
+    }
 }

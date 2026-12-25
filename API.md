@@ -158,7 +158,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`clean.run`** (admin · danger) `{ids:[text]}`: job: deletes the chosen kinds of junk
 - **`clean.large`** (operate) `{volume:text!, min:int}`: job: files over `min` bytes. Result `{count, size, items:[{id, name, dir, size, time}]}`
 - **`clean.dup`** (operate) `{volume:text!, min:int}`: job: same files. Result `{waste, groups:[{size, items:[…]}]}`
-- **`clean.delete`** (admin · danger) `{job, ids:[text]}`: moves files found by the job `job` to the recycle bin. Only ids of that job
+- **`clean.delete`** (admin · danger) `{job, ids:[text], forever:bool}`: moves files found by the job `job` to the recycle bin. Only ids of that job, unchanged since the scan. `nobin` = ids that cannot go to the bin and were kept; `forever:true` deletes those for good
 
 ### system
 - **`job.get`** (operate) `{id}`: state of a job. Ask every 350 ms or slower until `done`; then `error` or `result`
@@ -254,13 +254,13 @@ Sample shapes come from the demo; `null` stands for "often empty".
 ### file
 - **`file.list`** (view · files) `{path}`: no `path` = the allowed folders. Paths look like `/name/sub` and never leave them
   → `{path:text, write:bool, free:int, items:[{name:text, path:text, dir:bool, size:int, time:int}]}`
-- **`file.text`** (view · files) `{path:text!}`: text of a small file
+- **`file.text`** (view · files) `{path:text!}`: text of a small file (up to 1 MB). `enc` = its encoding, `ver` = send it back when saving, `why` = why it can only be viewed
   → `{text:text, write:bool, time:int}`
-- **`file.save`** (operate · files) `{path:text!, text, time:int}`: send `time` from file.text; error `changed` if someone else saved in between
+- **`file.save`** (operate · files) `{path:text!, text, time:int, ver, utf8:bool}`: send `ver` from file.text (or `time`); error `changed` if someone else saved in between. Encoding and line ends stay as they were; error `enc` = some characters do not fit, send again with `utf8:true` to convert
 - **`file.mkdir`** (operate · files) `{path:text!, name}`: new folder in `path`
 - **`file.rename`** (operate · files) `{path:text!, name}`: new name
-- **`file.delete`** (operate · danger · files) `{paths:[text]}`: to the recycle bin where there is one
-- **`file.paste`** (operate · files) `{from:[text], to:text!, move:bool}`: copy or move into `to`
+- **`file.delete`** (operate · danger · files) `{paths:[text], forever:bool}`: to the recycle bin. What cannot go there is kept: error `nobin` with `extra.failed`, or `failed` and `code` in the answer. `forever:true` deletes for good
+- **`file.paste`** (operate · files) `{from:[text], to:text!, move:bool}`: copy or move into `to`. Answer `done`, `failed` and `why`
 
 ### alert
 - **`alert.get`** (operate): alert switches and channels
@@ -320,7 +320,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 
 ### host
 - **`host.state`** (view): the RackUp on that PC. View and operate get the first part only; `config`, `urls`, `modules` and so on are for admin
-  → `{name:text, version:text, service:bool, win:bool, helper:bool, admin:bool, web:{on:bool, error:text, port:int, fp:text, conns:int, certFrom:text, certTo:text, certSelf:bool}, sessions:int, power:{act:null, at:int, left:int, acts:[text]}, agent:bool, demo:bool, config:{port:int, wanPort:int, upnpPort:int, remote:bool, lan:bool, vpn:bool, wan:bool, upnp:bool, p2p:bool, hostName:text, extraHosts:[], vpnRanges:[], openNets:[], openCidrs:[], openRole:text, pinMinutes:int, idleMinutes:int, sessionHours:int, confirmNear:text, confirmFar:text, askNew:bool, watch:bool, hideName:bool, off:[text], roots:[{path:text, write:bool}], protect:[], labs:{}}, urls:[text], addrs:[{ip:text, v6:bool, net:text, nic:text, main:bool}], remote:{upnp:text, upnpNote:text, external:text, p2p:bool, p2pReady:bool, p2pError:text, p2pLinks:[], tailscale:bool, tailscaleIp:text}, devices:int, accounts:int, fwOk:bool, svcInstalled:bool, svcVersion:text, data:text, modules:[{id:text, ko:text, en:text, dko:text, den:text, on:bool}]}`
+  → `{name:text, version:text, service:bool, win:bool, helper:bool, admin:bool, web:{on:bool, error:text, port:int, live:int, fp:text, conns:int, certFrom:text, certTo:text, certSelf:bool}, sessions:int, power:{act:null, at:int, left:int, acts:[text]}, agent:bool, demo:bool, config:{port:int, wanPort:int, upnpPort:int, remote:bool, lan:bool, vpn:bool, wan:bool, upnp:bool, p2p:bool, hostName:text, extraHosts:[], vpnRanges:[], openNets:[], openCidrs:[], openRole:text, pinMinutes:int, idleMinutes:int, sessionHours:int, confirmNear:text, confirmFar:text, askNew:bool, watch:bool, hideName:bool, off:[text], roots:[{path:text, write:bool}], protect:[], labs:{}}, urls:[text], addrs:[{ip:text, v6:bool, net:text, nic:text, main:bool}], remote:{upnp:text, upnpNote:text, external:text, p2p:bool, p2pReady:bool, p2pError:text, p2pLinks:[], tailscale:bool, tailscaleIp:text}, devices:int, accounts:int, fwOk:bool, fw:null, fwNet:null, svcInstalled:bool, svcVersion:text, data:text, modules:[{id:text, ko:text, en:text, dko:text, den:text, on:bool}]}`
 - **`host.set`** (admin) `{any key of host.state.config}`: only the keys you send. Connection and sign-in keys only at the PC (error `local_only`)
 - **`host.module`** (admin) `{id, on:bool}`: feature off (admin) or on again (only at the PC)
 - **`host.ui`** (view) `{set:{}}`: this device's own small settings, kept on the PC (max 8 KB). Without `set` just reads
@@ -346,7 +346,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`lock.clear`** (admin): forget wrong tries
 - **`acc.list`** (admin): password accounts
   → `[]`
-- **`acc.set`** (admin · danger) `{name, password, role, term:bool, files:bool, apps:bool, auto:bool, progs:bool}`: new or changed account
+- **`acc.set`** (admin · danger) `{name, create:bool, password, role, term:bool, files:bool, apps:bool, auto:bool, progs:bool}`: new or changed account. `create:true` = error `exists` instead of changing an account of that name. An account with more permissions than the caller can only be changed at the PC
 - **`acc.del`** (admin · danger) `{name}`: delete
 - **`acc.totp`** (admin · danger) `{name, off:bool, seed, code}`: without `seed` returns a new one, then send it back with a `code` to switch on
 - **`cert.new`** (admin · danger · local): new certificate: every paired device must check the new fingerprint
@@ -385,7 +385,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
   → `{can:bool, acts:[{id:text, name:text, safe:bool}], pcs:[{id:text, name:text, state:text, linked:bool, me:bool, sure:bool, wake:bool}]}`
 
 ### host
-- **`host.firewall`** (admin · local) `{on:bool, port:int, wanPort:int}`: rule for RackUp's own ports
+- **`host.firewall`** (admin · local) `{on:bool, port:int, wanPort:int, public:bool}`: rule for RackUp's own ports. `public:true` = also on networks Windows calls public, same subnet only
 - **`host.service`** (admin · local) `{on:bool, data:bool}`: Windows service on or off
 - **`svc.install`** (admin · local) `{config, secrets:{}, owner}`: helper only
 - **`svc.remove`** (admin · local) `{data:bool}`: helper only
@@ -408,6 +408,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 | `power` | like `power.state` |
 | `going` | `{act, t}`: the PC is about to go off, restart or sleep; `act:null` = it is back |
 | `helper` | `{on}` admin rights |
+| `moving` | `{port}`: the port is about to change; go on at the same address with the new port |
 | `host` | `{changed:true}`: settings changed, ask `hello` again |
 | `pair`, `login`, `session` | admin only: new request, sign-in, ended session |
 
@@ -418,7 +419,7 @@ Close code `4401` = session ended: sign in again. Otherwise reconnect after 1, 2
 Wake a PC: `peer.wake` or `net.wol` on another PC in its network, or send the magic packet yourself from the same Wi-Fi.
 
 ## 7. Files
-- Download: `GET /api/file/down?path=/name/file` (Range supported). Upload: `PUT /api/file/up?dir=/name&name=a.jpg&off=0&end=0|1` with raw bytes, at most 64 MB per piece; answer `data.pos` = where to go on; the last piece has `end=1` and its answer the final `name`.
+- Download: `GET /api/file/down?path=/name/file` (Range supported). Upload: `PUT /api/file/up?dir=/name&name=a.jpg&off=0&end=0|1` with raw bytes, at most 64 MB per piece; answer `data.pos` = where to go on; the last piece has `end=1` and its answer the final `name`. Send `id=` (random, the same for all pieces of one file) and `size=` (the whole length): two uploads of one name stay apart, a repeated last piece is answered as before, and a short file is refused. `stop=1` drops an unfinished upload.
 - Speed test: `GET /api/speed/down?mb=1…64`, `PUT /api/speed/up`.
 
 ## 8. Terminal

@@ -12,13 +12,15 @@ RackUp 은 PC 를 멀리서 관리하는 프로그램이라, 뚫리면 PC 를 �
 | 공격 | 막는 방법 |
 |---|---|
 | **PIN 맞히기** | 6자리, 5분, 한 번만. 5번 틀리면 PIN 이 사라짐. 주소마다 3번째부터 5초 · 10초 · 20초 … 1시간까지 기다림 (IPv6 은 /64 단위). 인터넷 문은 전체 합계로도 늦춤 |
-| **암호 맞히기** | 10자 이상, PBKDF2-SHA256 60만 번, 없는 계정도 같은 시간. 일회용 코드(TOTP)는 한 번만 통함. 인터넷에서 쓸 때는 꼭 켜라고 안내 |
+| **암호 맞히기** | 10자 이상, PBKDF2-SHA256 60만 번, 없는 계정도 같은 시간. 일회용 코드(TOTP)는 한 번만 통하고, 그 열쇠를 읽을 수 없게 되면 암호만으로 들이지 않고 거절함. 인터넷에서 쓸 때는 꼭 켜라고 안내 |
 | **허용을 잘못 누르게 하기** | 요청 창에 이름 · 주소 · 확인 번호가 나오고, 허용해도 그 기기에서 PIN 을 넣어야 들어옴. 인터넷 문으로는 요청 자체를 못 보냄. 한 곳에서 잇달아 보내면 거절 |
 | **중간에서 가로채기** | HTTPS 만. 인증서는 PC 가 직접 만들고, 앱은 등록한 지문(SHA-256)과 다르면 열지 않음. 브라우저는 첫 접속 때 경고가 나오므로 지문을 PC 화면과 비교해야 함 |
 | **다른 웹 사이트가 몰래 요청** | 출처(Origin · Sec-Fetch-Site) 검사, CSRF 값, SameSite=Strict · HttpOnly 쿠키. 아는 이름이나 IP 로 온 것만 받음(DNS rebinding). CSP 로 밖의 스크립트 · 연결 금지 |
 | **훔친 세션** | 네트워크 종류가 바뀌면 안 통함. 가만히 두면 30분, 길어도 12시간. 목록에서 끊기 · 모두 끊기. 기기 토큰은 해시만 저장 |
-| **원격 관리자 권한을 얻은 공격자** | 명령 실행(터미널 · 새 프로그램 · 새 예약 작업)은 역할과 다른 별도 허락이고 PC 앞에서만 줌. 연결 · 인증 규칙 · 허용 폴더 · 꺼 둔 기능 다시 켜기도 PC 앞에서만. 밖에서는 위험한 일마다 암호를 다시 물음(계정이 있을 때). Windows 핵심 프로세스 · 서비스는 거절 |
+| **원격 관리자 권한을 얻은 공격자** | 자기에게 없는 권한을 가진 계정의 암호나 일회용 코드는 바꿀 수 없음. 명령 실행(터미널 · 새 프로그램 · 새 예약 작업)은 역할과 다른 별도 허락이고 PC 앞에서만 줌. 연결 · 인증 규칙 · 허용 폴더 · 꺼 둔 기능 다시 켜기도 PC 앞에서만. 밖에서는 위험한 일마다 암호를 다시 물음(계정이 있을 때). Windows 핵심 프로세스 · 서비스는 거절 |
 | **폴더 빠져나가기** | 절대 경로를 받지 않음. `..` · `:` · 장치 이름 · 끝의 점 거절, 링크가 밖을 가리키면 거절, 연 파일의 실제 위치를 다시 확인 |
+| **RackUp 자신의 파일** | 드라이브 전체를 허용했어도 RackUp 의 설정 폴더(암호 해시 · 인증서 · 기록)와 프로그램 폴더는 파일 화면에서 열리지 않음 |
+| **지운 것이 사라지기** | 휴지통에 들어갈 수 없는 것(너무 큼 · 휴지통이 없는 드라이브)은 지우지 않고 알려 주며, 완전히 지우는 것은 다시 물어본 뒤에만 |
 | **연결 코드(P2P)** | 코드 120비트. 중계는 해시된 방 이름과 AES-256-GCM 암호문만 봄. 연결마다 새 키, 되풀이 방지. 통로는 웹 문 하나에만 이어지고, 그 뒤에 TLS 와 로그인이 또 있음. 인증 없는 접속은 절대 안 됨 |
 | **앱의 한 번짜리 표** | 192비트, 30초, 한 번, 이 PC 안에서만. 주소창에서 바로 지움 |
 | **관리 권한 도우미** | 정해진 일 목록만 받고 "아무 명령이나"는 없음. 파이프는 무작위 이름 + 같은 사용자만 + 상대 실행 파일 확인. 사용자 영역에 적힌 제거 명령은 관리자로 실행하지 않음. 사용자 폴더에 쓰지 않음. 30분 안 쓰면 꺼짐 |
@@ -50,6 +52,7 @@ RackUp 은 PC 를 멀리서 관리하는 프로그램이라, 뚫리면 PC 를 �
 - **이 PC 에서 이미 돌고 있는 나쁜 프로그램.** 같은 사용자로 돌면 RackUp 의 명령줄을 대신 부를 수 있습니다. 특히 **관리 권한을 켜 둔 동안**에는 그 힘(사용자 만들기, 서비스 바꾸기)까지 빌릴 수 있으니, 쓸 때만 켜고 끄세요.
 - **인증 없는 접속**을 켠 네트워크의 모든 사람. 공유기나 다른 프로그램이 바깥 연결을 이 PC 안으로 넘겨주면(역방향 프록시, SSH 터널) "이 PC"에서 온 것으로 보입니다. 그런 것을 쓴다면 켜지 마세요.
 - 관리자가 한 사람도 없는 상태(암호 계정 없음)에서는 밖에서도 "암호 다시 묻기" 대신 누르기만 확인합니다.
+- **드라이브 전체나 Windows 폴더를 바꾸기까지 허용하면** 그 기기는 시작 폴더 같은 곳에 파일을 넣어 다음 로그인 때 실행되게 할 수 있습니다. 필요한 폴더만 허용하세요.
 - 앱 다루기를 허락한 기기는 파일 서버를 켜거나 방화벽 상태를 보는 것처럼 그 앱들이 할 수 있는 일을 시킬 수 있습니다. 믿는 기기에만 주세요.
 - '자동화'를 허락한 기기는 그 기기를 지운 뒤에도 남는 규칙을 만들어 둘 수 있습니다. 기기를 지울 때 '자동화' 페이지의 규칙도 살펴보세요. 규칙마다 한 일은 기록에 남습니다.
 - 규칙은 Now 앱이 말한 상태를 믿습니다. 이 PC 의 나쁜 프로그램이 앱 흉내를 내면 정해 둔 일을 하게 만들 수 있습니다.
@@ -72,4 +75,6 @@ Everything reachable from outside is off until the user turns it on at the PC it
 
 **Care (0.10.0):** a quick fix runs existing actions again with the caller's own rights, only as shown, at most 12 an hour. Promises need the automation permission and cannot delete, end or close anything. Acting on several PCs needs an admin connection with the app permission, and each PC still applies its own. Content of features that are off is removed on the server.
 
-**Not covered:** malware already running as the same user (it can drive the command line, and borrow admin rights while they are on), everyone on a network where open access is enabled, reverse proxies or tunnels that make outside traffic look local, a lost device that may run commands, rules left behind by a device you removed, and deletion of the whole audit log by someone who controls the PC.
+**Kept safe (0.10.2):** RackUp's own settings and program folders are never opened by the file page, even if a whole drive is allowed. A remote admin cannot change the password or one-time code of an account that has more permissions. If the one-time code key cannot be read, the account is refused instead of being let in with the password alone. Files that cannot go to the recycle bin are kept until you confirm deleting them for good.
+
+**Not covered:** allowing changes on a whole drive or the Windows folder (a file put into the startup folder runs at the next sign-in), malware already running as the same user (it can drive the command line, and borrow admin rights while they are on), everyone on a network where open access is enabled, reverse proxies or tunnels that make outside traffic look local, a lost device that may run commands, rules left behind by a device you removed, and deletion of the whole audit log by someone who controls the PC.

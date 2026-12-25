@@ -1,5 +1,5 @@
 // 화면 뼈대: 페이지 · 절 · 표(정렬 · 찾기 · 줄 다시 쓰기) · 옆 창 · 불러오는 중
-import { h, fill, add, t, icon, btn, input, listen, fail, busy, op, watch, size, num, live, me } from './core.js';
+import { h, fill, add, t, icon, btn, input, listen, fail, busy, op, watch, size, num, live, me, ask } from './core.js';
 
 export const spin = text => h('div.wait', h('span.nt-dots', h('i'), h('i'), h('i')), text || t('불러오는 중', 'Loading'));
 export const empty = (text, act) => h('div.empty', h('p', text), act);
@@ -51,8 +51,10 @@ export const search = (tbl, hint) => { const i = input({ type: 'search', placeho
 export const bar2 = (...x) => h('div.toolbar', x);
 
 /** 옆 창(넓을 때) · 아래에서 올라오는 창(폰) */
-export function sheet(title, sub, body, acts, onclose) {
-  const d = h('dialog.nt-dialog.sheet', { onclose: () => { d.remove(); onclose?.(); } }, h('header', h('div.grow', h('h2', title), sub && h('p.nt-sub', sub)), h('button.nt-btn.quiet.sq', { type: 'button', 'aria-label': t('닫기', 'Close'), onclick: () => d.close() }, icon('close'))), h('div.sheetbody', body), acts && h('div.nt-acts', acts)); d.addEventListener('click', e => { if (e.target === d) d.close(); }); document.body.append(d); d.showModal(); return d;
+/** dirty() 가 참이면 닫기 전에 물어봄 (쓰던 글이 창 옆을 잘못 눌러 사라지지 않게) */
+export function sheet(title, sub, body, acts, onclose, dirty) {
+  let asked = false, sure = false; const shut = async () => { if (asked) return; asked = true; const no = dirty?.() && !await ask(t('저장하지 않고 닫을까요?', 'Close without saving?'), t('쓰던 글이 사라집니다.', 'What you typed will be lost.'), t('닫기', 'Close')); asked = false; if (no) return; sure = true; d.close(); };
+  const d = h('dialog.nt-dialog.sheet', { onclose: () => { if (dirty?.() && !sure && d.isConnected) { d.showModal(); shut(); return; } d.remove(); onclose?.(); } }, h('header', h('div.grow', h('h2', title), sub && h('p.nt-sub', sub)), h('button.nt-btn.quiet.sq', { type: 'button', 'aria-label': t('닫기', 'Close'), onclick: shut }, icon('close'))), h('div.sheetbody', body), acts && h('div.nt-acts', acts)); d.dirty = dirty; d.addEventListener('keydown', e => { if (e.key === 'Escape' && dirty?.()) { e.preventDefault(); shut(); } }); d.addEventListener('cancel', e => { if (dirty?.()) { e.preventDefault(); shut(); } }); d.addEventListener('click', e => { if (e.target === d) shut(); }); document.body.append(d); d.showModal(); return d;
 }
 /** 오래 걸리는 일: 진행 · 멈추기 */
 export function jobView(page, start, done) {

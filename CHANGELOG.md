@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.10.2 (2026-12-25) — 잃지 않기 · Nothing lost
+**설정과 접속**
+- 전원이 나가거나 다른 프로그램이 잡고 있어 설정 파일을 읽지 못하면 빈 설정으로 시작해 기억한 기기 · 계정 · 규칙 · 다른 PC 목록을 모두 덮어쓰던 문제를 고쳤습니다. 깨진 파일은 바로 앞의 것으로 되살리고 알려 줍니다
+- 정한 포트를 다른 프로그램이 쓰고 있어도 앱에서 화면이 열립니다. 까닭을 알려 주고, 포트를 바꾸거나 자리가 나면 저절로 돌아옵니다. 쓸 수 없는 포트로는 바뀌지 않습니다
+- 포트를 바꾸면 열려 있던 화면과 폰 앱이 새 포트로 따라옵니다
+- Windows 방화벽이 정말 막고 있는지 봅니다. 예전 포트의 규칙, 막는 규칙, '공용' 네트워크를 구별해 알려 줍니다. 막힌 기기의 브라우저는 까닭 없이 기다리기만 하던 경우입니다
+- 저장하지 못한 설정을 저장했다고 하지 않습니다. 맞지 않는 값은 말없이 버리지 않고 까닭을 알려 줍니다
+- 브라우저의 탭 여러 개로 함께 들어오면 한 탭만 되고 정한 횟수도 탭 수만큼 줄던 문제를 고쳤습니다
+- 답이 없는 PC 를 끝없이 기다리지 않고 알려 준 뒤 다시 시도합니다
+
+**파일**
+- 한국어 Windows 의 옛 글 파일(CP949)이나 UTF-16 파일을 고쳐 저장하면 글자가 깨지던 문제를 고쳤습니다. 글자 방식과 줄 끝을 그대로 지키고, 저장하다 꺼져도 옛 파일이 남습니다
+- 휴지통에 들어가지 않는 파일을 말없이 완전히 지우던 문제를 고쳤습니다. 지우지 않고 다시 묻습니다
+- 두 기기가 같은 이름의 파일을 함께 올리면 내용이 섞이던 문제를 고쳤습니다. 끊겨도 이어서 올립니다 (폰 앱도)
+- 드라이브 전체(D:\)를 허용하면 열리지 않던 문제를 고쳤습니다
+- 폴더를 다른 드라이브로 옮길 때 안의 링크가 사라지거나 반만 옮겨지던 문제를 고쳤습니다
+- 쓰던 글은 창 옆을 누르거나 접속이 끝나도 사라지지 않습니다
+- 같은 파일 정리에서, 남기려던 것이 그사이에 바뀌거나 없어졌으면 지우지 않습니다. 찌꺼기 정리는 방금 풀린 파일과 새 폴더를 건드리지 않습니다
+
+**안전**
+- 일회용 코드의 열쇠를 읽을 수 없게 되면 암호만으로 들어와지던 문제를 고쳤습니다
+- 멀리 있는 관리자가 자기보다 권한이 많은 계정의 암호를 바꿀 수 없습니다. 이미 있는 이름으로 계정을 만들면 덮어쓰지 않습니다
+- RackUp 자신의 설정과 프로그램 폴더는 파일 화면에서 열리지 않습니다
+
+**그 밖에**
+- 서비스를 다시 시작하다 실패하면 함께 멈춘 다른 서비스를 도로 켭니다
+- 직접 넣은 인증서의 기한이 2주 안으로 남으면 알려 줍니다
+- 켜진 직후 네트워크가 없어 보내지 못한 알림(갑자기 꺼짐)을 다시 보냅니다
+- 작업 관리자에서 끈 자동 실행이 켜져 있다고 보이던 것, 제거 프로그램이 실패해도 시작했다고만 하던 것, 갑자기 꺼진 뒤 기록이 바뀌었다고 나오던 것을 고쳤습니다
+
+---
+**Settings and access**
+- If a settings file could not be read, after a power cut or because another program held it, RackUp started empty and then saved that over your devices, accounts, rules and other PCs. A damaged file is now replaced by the last good copy, and you are told
+- If another program uses the port, the app still opens its page, says why, and lets you change the port. It goes back by itself once the port is free. A port that cannot be used is refused
+- When the port changes, open pages and the phone app follow
+- RackUp now checks whether Windows Firewall really lets devices in: rules for an old port, blocking rules and "Public" networks are told apart. In those cases the browser on the other device just kept waiting
+- Settings that could not be saved are no longer reported as saved, and values that do not fit are refused with a reason
+- Signing in with several browser tabs at once left all but one broken and used up one visit per tab
+- A PC that does not answer is no longer waited for without end
+
+**Files**
+- Editing old Korean text files (CP949) or UTF-16 files broke their letters. Encoding and line ends now stay as they were, and the old file survives if the PC stops while saving
+- Files that cannot go to the Recycle Bin were silently deleted for good. They are now kept, and you are asked
+- Two devices uploading a file of the same name no longer mix their contents. Uploads continue after a dropped connection, also on the phone
+- Allowing a whole drive (D:\) now works
+- Moving a folder to another drive no longer drops links inside or leaves half of it
+- Text you are editing is not lost by a click beside it or an ended session
+- Duplicates are not deleted if the copy you keep has changed or gone since the scan. Junk clean-up leaves files unpacked just now and new folders alone
+
+**Security**
+- An account whose one-time code key could not be read was let in with the password alone. It is now refused
+- A remote admin cannot change the password of an account with more permissions, and adding an account does not overwrite one of the same name
+- The file page never opens RackUp's own settings and program folders
+
+**Other**
+- If restarting a service fails, the services stopped with it are started again
+- You are told two weeks before a certificate of your own expires
+- Alerts that could not be sent because the network was not up yet are sent again
+- Fixed: autostart turned off in Task Manager was shown as on, a failed uninstall was shown as started, and the log was called altered after a power cut
+
 ## 0.10.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
 - RackUp 창과 다른 PC 를 보는 창이 최대화 · 최소화에서 돌아올 때마다 아래로 길어지던 문제를 고쳤습니다
 - 앱 안에서 업데이트하면 지금 쓰는 RackUp 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)

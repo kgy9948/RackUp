@@ -24,11 +24,19 @@ public static class Agent
         var g = Need(h); bool first = true; long pos = Math.Max(0, from);
         while (true) { var r = (Obj)g.Call("read", new Obj("path", path, "off", pos, "len", 1 << 19, "roots", h.Cfg.Roots)); long n = r.Long("size"); if (first) { await head(r.Str("name"), n); first = false; if (to < 0 || to >= n) to = n - 1; } var d = Convert.FromBase64String(r.Str("data", "")); if (d.Length == 0 || pos > to) return; int c = (int)Math.Min(d.Length, to - pos + 1); await o.WriteAsync(d.AsMemory(0, c), ct); pos += c; if (pos > to) return; }
     }
-    public static async Task<Obj> Upload(Host h, string dir, string name, long off, bool end, Stream i, CancellationToken ct)
+    static readonly ConcurrentDictionary<string, (long off, Obj r, long at)> Fin = new();
+    /// <summary>tag = 파일 하나를 올리는 동안 같은 값. 마지막 조각의 답만 못 받고 다시 보낸 것이면 앞의 답을 그대로 줌 (같은 파일이 두 번 생기지 않게)</summary>
+    public static async Task<Obj> Upload(Host h, string dir, string name, long off, bool end, Stream i, CancellationToken ct, string tag = null, long size = -1, bool id = false)
     {
-        if (!App.Split) { var (f, part, fin) = h.Files.OpenWrite(dir, name, off); long pos; await using (f) { await i.CopyToAsync(f, 1 << 17, ct); pos = f.Position; } return new Obj("pos", pos, "name", end ? Files.Finish(part, fin) : null); }
+        var key = tag + "/" + dir + "/" + name; if (id && end && Fin.TryGetValue(key, out var was) && was.off == off) { await i.CopyToAsync(Stream.Null, ct); return was.r; }
+        var r = await Upload1(h, dir, name, off, end, i, ct, tag, size); if (id && end) { foreach (var k in Fin.Where(x => U.Now - x.Value.at > 600).Select(x => x.Key)) Fin.TryRemove(k, out _); Fin[key] = (off, r, U.Now); } return r;
+    }
+    public static object Drop(Host h, string dir, string name, string tag) => App.Split ? Need(h).Call("drop", new Obj("dir", dir, "name", name, "tag", tag, "roots", h.Cfg.Roots)) : h.Files.Drop(dir, name, tag);
+    static async Task<Obj> Upload1(Host h, string dir, string name, long off, bool end, Stream i, CancellationToken ct, string tag, long size)
+    {
+        if (!App.Split) { var (f, part, fin) = h.Files.OpenWrite(dir, name, off, tag, size); long pos; try { await using (f) { await i.CopyToAsync(f, 1 << 17, ct); await f.FlushAsync(ct); pos = f.Position; } } catch (IOException ex) when (ex is not Microsoft.AspNetCore.Connections.ConnectionResetException) { throw RackUp.Files.Broke(ex, part); } if (end && size >= 0 && pos != size) throw new Fail("offset", L.S("받은 크기가 보낸 것과 다릅니다. 다시 올리세요.", "The received size differs from what was sent. Upload it again.")); return new Obj("pos", pos, "name", end ? Files.Finish(part, fin) : null); }
         var g = Need(h); var b = new byte[1 << 19]; Obj last = new("pos", off);
-        while (true) { int n = await i.ReadAtLeastAsync(b, b.Length, false, ct); bool fin = n < b.Length; last = (Obj)g.Call("write", new Obj("dir", dir, "name", name, "off", off, "data", Convert.ToBase64String(b, 0, n), "end", end && fin, "roots", h.Cfg.Roots)); off += n; if (fin) return last; }
+        while (true) { int n = await i.ReadAtLeastAsync(b, b.Length, false, ct); bool fin = n < b.Length; last = (Obj)g.Call("write", new Obj("dir", dir, "name", name, "off", off, "tag", tag, "size", size, "data", Convert.ToBase64String(b, 0, n), "end", end && fin, "roots", h.Cfg.Roots)); off += n; if (fin) return last; }
     }
 
     // ── 터미널 ──
@@ -57,7 +65,8 @@ public static class Agent
                 {
                     case "run": { var n = a.Str("op"); if (!Is(n) || !Ops.All.TryGetValue(n, out var o)) throw new Fail("forbidden", n); return o.Run(new Ctx { H = h, Local = true }, a.Sub("args") ?? new()); }
                     case "read": { var (f, name) = h.Files.OpenRead(a.Str("path")); using (f) { var b = new byte[Math.Clamp(a.Int("len"), 1, 1 << 20)]; f.Position = Math.Min(a.Long("off"), f.Length); int n = f.ReadAtLeast(b, b.Length, false); return new Obj("name", name, "size", f.Length, "data", Convert.ToBase64String(b, 0, n)); } }
-                    case "write": { var (f, part, fin) = h.Files.OpenWrite(a.Str("dir"), a.Str("name"), a.Long("off")); long pos; using (f) { f.Write(Convert.FromBase64String(a.Str("data", ""))); pos = f.Position; } return new Obj("pos", pos, "name", a.Bool("end") ? Files.Finish(part, fin) : null); }
+                    case "write": { var (f, part, fin) = h.Files.OpenWrite(a.Str("dir"), a.Str("name"), a.Long("off"), a.Str("tag"), a.Long("size", -1)); long pos; try { using (f) { f.Write(Convert.FromBase64String(a.Str("data", ""))); pos = f.Position; } } catch (IOException ex) { throw RackUp.Files.Broke(ex, part); } if (a.Bool("end") && a.Long("size", -1) is >= 0 and var sz && pos != sz) throw new Fail("offset", L.S("받은 크기가 보낸 것과 다릅니다. 다시 올리세요.", "The received size differs from what was sent. Upload it again.")); return new Obj("pos", pos, "name", a.Bool("end") ? Files.Finish(part, fin) : null); }
+                    case "drop": return h.Files.Drop(a.Str("dir"), a.Str("name"), a.Str("tag"));
                     case "look": return MemAuto.LookHere(); case "close": return new Obj("n", WProg.Close(a.List("pids").Select(x => Convert.ToInt32(x)).ToHashSet())); case "tune": return a.Bool("read") ? WMem.TuneState(WMem.Tunes.First(t => !t.Machine)) : WMem.TuneSet(WMem.Tunes.First(t => !t.Machine).Id, a.Bool("on"), a.Str("back"));
                     case "now": return NowUser.Do(h, a.Str("what"), a.Sub("args") ?? new());
                     case "lock": WPower.Now("lock"); return new Obj("ok", true);

@@ -92,8 +92,8 @@ object Rack {
         val u = "https://$addr/api/file/down".toHttpUrl().newBuilder().addQueryParameter("path", path).build()
         call(client(fp), req(addr, "/", ses).newBuilder().url(u).build()) { p -> if (!p.isSuccessful) throw fail(p); val b = p.body!!; f(b.byteStream(), b.contentLength()) }
     }
-    fun up(addr: String, fp: String, ses: String, dir: String, name: String, off: Long, end: Boolean, buf: ByteArray, n: Int) {
-        val u = "https://$addr/api/file/up".toHttpUrl().newBuilder().addQueryParameter("dir", dir).addQueryParameter("name", name).addQueryParameter("off", "$off").addQueryParameter("end", if (end) "1" else "0").build()
+    fun up(addr: String, fp: String, ses: String, dir: String, name: String, off: Long, end: Boolean, buf: ByteArray, n: Int, id: String, size: Long) {
+        val u = "https://$addr/api/file/up".toHttpUrl().newBuilder().addQueryParameter("dir", dir).addQueryParameter("name", name).addQueryParameter("off", "$off").addQueryParameter("end", if (end) "1" else "0").addQueryParameter("id", id).apply { if (size >= 0) addQueryParameter("size", "$size") }.build()
         val body = object : RequestBody() { override fun contentType() = "application/octet-stream".toMediaType(); override fun contentLength() = n.toLong(); override fun writeTo(sink: BufferedSink) { sink.write(buf, 0, n) } }
         send(client(fp), req(addr, "/", ses).newBuilder().url(u).put(body).build())
     }

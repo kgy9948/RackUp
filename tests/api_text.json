@@ -203,7 +203,7 @@ null,
 ],
 "clean.delete": [
 null,
-"moves files found by the job `job` to the recycle bin. Only ids of that job"
+"moves files found by the job `job` to the recycle bin. Only ids of that job, unchanged since the scan. `nobin` = ids that cannot go to the bin and were kept; `forever:true` deletes those for good"
 ],
 "job.get": [
 null,
@@ -379,11 +379,11 @@ null,
 ],
 "file.text": [
 null,
-"text of a small file"
+"text of a small file (up to 1 MB). `enc` = its encoding, `ver` = send it back when saving, `why` = why it can only be viewed"
 ],
 "file.save": [
 null,
-"send `time` from file.text; error `changed` if someone else saved in between"
+"send `ver` from file.text (or `time`); error `changed` if someone else saved in between. Encoding and line ends stay as they were; error `enc` = some characters do not fit, send again with `utf8:true` to convert"
 ],
 "file.mkdir": [
 null,
@@ -395,11 +395,11 @@ null,
 ],
 "file.delete": [
 null,
-"to the recycle bin where there is one"
+"to the recycle bin. What cannot go there is kept: error `nobin` with `extra.failed`, or `failed` and `code` in the answer. `forever:true` deletes for good"
 ],
 "file.paste": [
 null,
-"copy or move into `to`"
+"copy or move into `to`. Answer `done`, `failed` and `why`"
 ],
 "alert.get": [
 null,
@@ -563,7 +563,7 @@ null,
 ],
 "acc.set": [
 null,
-"new or changed account"
+"new or changed account. `create:true` = error `exists` instead of changing an account of that name. An account with more permissions than the caller can only be changed at the PC"
 ],
 "acc.del": [
 null,
@@ -611,7 +611,7 @@ null,
 ],
 "host.firewall": [
 null,
-"rule for RackUp's own ports"
+"rule for RackUp's own ports. `public:true` = also on networks Windows calls public, same subnet only"
 ],
 "host.service": [
 null,

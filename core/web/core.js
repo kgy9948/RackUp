@@ -42,10 +42,15 @@ export const netName = n => ({ loop: t('이 PC', 'This PC'), lan: t('같은 네�
 // ── 서버 ──
 export const me = { v: null }; export const state = { hello: null };
 export class Err extends Error { constructor(o, status) { super(o?.error || t('연결하지 못했습니다.', 'Could not connect.')); this.code = o?.code || 'net'; this.extra = o?.extra; this.status = status; } }
+/** 다른 탭에서 새로 들어왔으면 쿠키는 그쪽 것이라 이 탭의 CSRF 값이 낡음: 다시 물어 맞춤 */
+export async function again() { const r = await call('/api/hello', undefined, { fresh: true }); if (r.me) me.v = r.me; return !!r.me; }
+// 연결은 되는데 답이 없는 PC(멈춤 · 절전 직전)를 끝없이 기다리지 않게. 오래 걸리는 일(op)에는 두지 않음
+const SHORT = p => p.startsWith('/api/op/') ? (/\/(job\.get|power\.state|pair\.list|sys\.stats)$/.test(p) ? 30000 : 0) : 15000;
 export async function call(path, body, opt = {}) {
-  let r; try { r = await fetch(path, { method: opt.method || (body === undefined ? 'GET' : 'POST'), headers: { 'X-Lang': lang, ...(me.v ? { 'X-CSRF': me.v.csrf } : {}), ...(body === undefined || opt.raw ? {} : { 'Content-Type': 'application/json' }), ...opt.headers }, body: opt.raw ? body : body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin', signal: opt.signal }); }
-  catch (e) { if (e.name === 'AbortError') throw e; throw new Err(null, 0); }
-  let j = null; try { j = await r.json(); } catch { } if (r.ok && j?.ok !== false) return j;
+  const ms = opt.raw ? 0 : SHORT(path), ac = ms ? new AbortController() : null, tm = ac && setTimeout(() => ac.abort(), ms); if (ac && opt.signal) opt.signal.addEventListener('abort', () => ac.abort(), { once: true });
+  let r; try { r = await fetch(path, { method: opt.method || (body === undefined ? 'GET' : 'POST'), headers: { 'X-Lang': lang, ...(me.v ? { 'X-CSRF': me.v.csrf } : {}), ...(body === undefined || opt.raw ? {} : { 'Content-Type': 'application/json' }), ...opt.headers }, body: opt.raw ? body : body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin', signal: ac ? ac.signal : opt.signal }); }
+  catch (e) { clearTimeout(tm); if (e.name === 'AbortError' && opt.signal?.aborted) throw e; throw new Err(e.name === 'AbortError' ? { error: t('PC 가 답하지 않습니다. 멈췄거나 절전에 들어가는 중일 수 있습니다.', 'The PC does not answer. It may be stuck or going to sleep.') } : null, 0); }
+  let j = null; try { j = await r.json(); } catch { } clearTimeout(tm); if (j?.code === 'csrf' && !opt.fresh && me.v && await again().catch(() => false)) return call(path, body, { ...opt, fresh: true }); if (r.ok && j?.ok !== false) return j;
   if (r.status === 401 && me.v && !path.startsWith('/api/auth/')) { onGone.f?.(); } throw new Err(j, r.status);
 }
 export const onGone = { f: null };
@@ -101,5 +106,5 @@ export function connect() {
 }
 export function disconnect() { const w = ws; ws = null; clearTimeout(wsTimer); try { w?.close(); } catch { } live.on = false; }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && me.v && !live.on) { retry = 0; connect(); } });
-/** 작업이 끝날 때까지 지켜보기 */
-export async function watch(job, on, sig) { while (true) { const j = await op('job.get', { id: job.id }); on(j); if (j.done || sig?.aborted) return j; await new Promise(r => setTimeout(r, 350)); } }
+/** 작업이 끝날 때까지 지켜보기. 잠깐 끊긴 것은 2분까지 기다림 (PC 에서는 일이 계속 돌고 있음) */
+export async function watch(job, on, sig) { let miss = 0; while (true) { let j; try { j = await op('job.get', { id: job.id }); miss = 0; } catch (e) { if (sig?.aborted) return job; if (e.code !== 'net' && e.code !== 'busy' || ++miss > 40) throw e; await new Promise(r => setTimeout(r, 3000)); continue; } on(j); if (j.done || sig?.aborted) return j; await new Promise(r => setTimeout(r, 350)); } }

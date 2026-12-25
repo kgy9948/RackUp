@@ -90,7 +90,9 @@ public static unsafe class WServices
         var why = WhyNot(name, act); if (why != null) throw new Fail("protected", why);
         return With(name, 4 | 8 | 0x10 | 0x20, h =>
         {
-            var again = new List<string>();
+            var again = new List<string>(); var left = new List<object>(); void Back() { foreach (var d in Enumerable.Reverse(again)) try { Control(d, "start", false); } catch (Exception ex) { left.Add(d); Log.Write($"service {d} not started again: {ex.Message}"); } again.Clear(); }
+            try
+            {
             if (act is "stop" or "restart" && State(h) != 1)
             {
                 var dep = Dependents(h, 1);
@@ -101,9 +103,12 @@ public static unsafe class WServices
             if (act is "start" or "restart" && State(h) != 4)
             {
                 if (!StartServiceW(h, 0, 0)) { int e = Marshal.GetLastWin32Error(); if (e != 1056) throw N.Err(e); } WaitFor(h, 4);
-                if (act == "restart") foreach (var d in Enumerable.Reverse(again)) try { Control(d, "start", false); } catch { }
+                if (act == "restart") Back();
             }
-            uint now = State(h); return new Obj("state", now < St.Length ? St[now] : "");
+            }
+            // 다시 시작하다 그만두면 먼저 멈춘 다른 서비스가 꺼진 채 남음: 도로 켜 놓고 까닭을 알림
+            catch when (act == "restart" && again.Count > 0) { try { if (State(h) == 1) { StartServiceW(h, 0, 0); WaitFor(h, 4); } } catch { } Back(); throw; }
+            uint now = State(h); var res = new Obj("state", now < St.Length ? St[now] : ""); if (left.Count > 0) res["left"] = left; return res;
         });
     }
     public static object StartType(string name, string type)

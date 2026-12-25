@@ -28,10 +28,10 @@ namespace NowKit.UI
             using (var p = Theme.RoundRect(r, Math.Max(0, rad - w / 2))) using (var pen = new Pen(Cur.Claude ? Cur.Accent2 : Cur.Pal != null ? Cur.Accent2 : Cur.Text, w)) g.DrawPath(pen, p);
         }
         [System.Runtime.InteropServices.DllImport("uxtheme.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int SetWindowTheme(IntPtr h, string app, string id);
-        /// <summary>어두운 플러스 · 클로드 에디션에서 굴림 막대도 어둡게 (심플 테마는 예전 그대로)</summary>
+        /// <summary>어두운 테마에서 굴림 막대도 어둡게</summary>
         public static void DarkScroll(Control c)
         {
-            if (!Cur.Dark || (Cur.Pal == null && !Cur.Claude)) return;
+            if (!Cur.Dark) return;
             void Set() { try { SetWindowTheme(c.Handle, "DarkMode_Explorer", null); } catch { } }
             if (c.IsHandleCreated) Set(); c.HandleCreated += (s, e) => Set();
         }

@@ -74,7 +74,7 @@ object Act {
         Hub.io.launch { withContext(Dispatchers.Main) { busy++ }
             try { val r = Hub.ask(p, op, args); withContext(Dispatchers.Main) { done(r) } } catch (e: CancellationException) { throw e } catch (e: Throwable) { withContext(Dispatchers.Main) { if (e is RackFail && e.code == "need_proof") Ui.proof = Proof(p) { run(p, op, args, fail, done) } else if (fail != null) fail(e) else Ui.fail(e) } } finally { withContext(NonCancellable + Dispatchers.Main) { busy-- } } }
     }
-    fun sure(p: Pc, title: String, text: String, ok: String, op: String, args: JSONObject = JSONObject(), done: suspend (Any?) -> Unit = {}) { Ui.ask = Ask(title, text, ok, true) { run(p, op, args.put("confirm", true), null, done) } }
+    fun sure(p: Pc, title: String, text: String, ok: String, op: String, args: JSONObject = JSONObject(), fail: ((Throwable) -> Unit)? = null, done: suspend (Any?) -> Unit = {}) { Ui.ask = Ask(title, text, ok, true) { run(p, op, args.put("confirm", true), fail, done) } }
 }
 
 @Composable

@@ -102,8 +102,8 @@ object Hub {
     }
     private suspend fun session(p: Pc, stale: String? = null): String = p.lock.withLock {
         if (p.ses.isNotEmpty() && p.ses != stale) return@withLock p.ses
-        if (p.device.isEmpty()) { p.ses = ""; p.lost = true; save(); throw gone() }
-        val o = try { Rack.post(p.addr, p.fp, "/api/auth/device", obj("device" to p.device)) } catch (e: RackFail) { if (e.code == "login") { p.device = ""; p.ses = ""; p.lost = true; save(); throw gone() }; throw e }
+        p.unlock(); if (p.device.isEmpty()) { if (p.sealed.isNotEmpty()) throw RackFail("net", t("휴대폰의 키 저장소가 아직 열리지 않았습니다. 잠시 뒤에 다시 하세요.", "The phone's key store is not ready yet. Try again in a moment.")); p.ses = ""; p.lost = true; save(); throw gone() }
+        val o = try { Rack.post(p.addr, p.fp, "/api/auth/device", obj("device" to p.device)) } catch (e: RackFail) { if (e.code == "login") { p.forget(); p.lost = true; save(); throw gone() }; throw e }
         p.ses = o.str("session"); apply(p, o); save(); io.launch { runCatching { learn(p) } }; p.ses
     }
     private fun gone() = RackFail("unlinked", t("이 휴대폰의 연결이 끝났습니다. PC 와 다시 짝지어 주세요.", "This phone is no longer linked. Pair it with the PC again."))
@@ -166,6 +166,8 @@ object Hub {
                 }
                 "alert" -> if (d != null) Bell.got(ctx, p, listOf(d))
                 "power" -> p.powerTurn++
+                // PC 에서 포트를 바꿈: 등록한 주소도 함께 바꾸지 않으면 다시는 닿지 못함
+                "moving" -> d?.int("port")?.takeIf { it in 1024..65535 }?.let { moved(it) }
                 "now" -> p.nowTurn++
                 "prog" -> p.progTurn++
                 "auto" -> p.autoTurn++
@@ -173,6 +175,10 @@ object Hub {
                 "mem" -> p.memTurn++
                 "host" -> io.launch { runCatching { fresh() } }
             }
+        }
+        private fun moved(n: Int) {
+            val was = p.addr; if (was.isEmpty()) return; val old = was.substringAfterLast(':'); fun to(a: String) = a.substringBeforeLast(':') + ":" + n
+            p.addrs = p.addrs.map { if (it.substringAfterLast(':') == old) to(it) else it }.distinct(); p.addr = to(was); Log.add("pc ${p.id.take(4)}: port $n"); save()
         }
         /** 판과 허락받은 것을 다시 읽음 (앱을 닫아 둔 사이 PC 가 업데이트됐거나 권한이 바뀌었을 수 있음) */
         private suspend fun fresh() { val h = send(p); val v = clean(h.str("version"), 20); val old = p.ver; if (v.isNotEmpty()) p.ver = v; if (h.has("me")) apply(p, h); if (h.has("me") || old != v) save() }

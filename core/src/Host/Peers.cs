@@ -12,22 +12,25 @@ namespace RackUp;
 
 public sealed class Peer
 {
-    public string Id, Name, Addr = "", Fp = "", Mac = "", Group = "", Code = "", Tok = "", Ses = ""; public bool MacSet, TellOff = true, TellOn = true, TellRestart = true;
+    public string Id, Name, Addr = "", Fp = "", Mac = "", Group = "", Code = "", Tok = "", Ses = "", CodeRaw, TokRaw; public bool MacSet, TellOff = true, TellOn = true, TellRestart = true;
     public string State = "new", Said, Note = ""; public bool Sure; public long Since, Boot, Seen; public List<Obj> Hist = new(); public string Pin; public CancellationTokenSource Cts; public readonly SemaphoreSlim Now = new(0, 1);
     public Obj ToObj(bool store, bool full)
     {
         var o = new Obj("id", Id, "name", Name, "group", Group, "state", State, "sure", Sure, "said", Said, "note", Note, "since", Since, "boot", Boot, "seen", Seen, "p2p", Code.Length > 0 && Addr.Length == 0, "canWake", Mac.Length > 0, "hist", Hist.TakeLast(store ? 100 : 30).Cast<object>().ToList());
-        if (full || store) { o["addr"] = Addr; o["fp"] = Fp; o["mac"] = Mac; o["macSet"] = MacSet; o["tellOff"] = TellOff; o["tellOn"] = TellOn; o["tellRestart"] = TellRestart; o["hasCode"] = Code.Length > 0; } o["linked"] = Tok.Length > 0; if (store) { o["code"] = Code.Length > 0 ? Vault.Seal(Code) : ""; o["tok"] = Tok.Length > 0 ? Vault.Seal(Tok) : ""; } return o;
+        if (full || store) { o["addr"] = Addr; o["fp"] = Fp; o["mac"] = Mac; o["macSet"] = MacSet; o["tellOff"] = TellOff; o["tellOn"] = TellOn; o["tellRestart"] = TellRestart; o["hasCode"] = Code.Length > 0; } o["linked"] = Tok.Length > 0; if (store) { o["code"] = Code.Length > 0 ? Vault.Seal(Code) : CodeRaw ?? ""; o["tok"] = Tok.Length > 0 ? Vault.Seal(Tok) : TokRaw ?? ""; } return o;
     }
-    public static Peer From(Obj o) => new() { Id = o.Str("id"), Name = o.Str("name", ""), Addr = o.Str("addr", ""), Fp = o.Str("fp", ""), Mac = o.Str("mac", ""), MacSet = o.Bool("macSet"), Group = o.Str("group", ""), Code = Vault.Open(o.Str("code", "")) ?? "", Tok = Vault.Open(o.Str("tok", "")) ?? "", TellOff = o.Bool("tellOff", true), TellOn = o.Bool("tellOn", true), TellRestart = o.Bool("tellRestart", true), State = o.Str("state", "new"), Said = o.Str("said"), Sure = o.Bool("sure"), Since = o.Long("since"), Boot = o.Long("boot"), Seen = o.Long("seen"), Hist = o.List("hist")?.OfType<Obj>().ToList() ?? new() };
+    /// <summary>지금 풀 수 없는 값은 지우지 않고 잠긴 채로 들고 있음</summary>
+    static string Shut(string s) => s.Length > 0 && Vault.Open(s) == null ? s : null;
+    public static Peer From(Obj o) => new() { Id = o.Str("id"), Name = o.Str("name", ""), Addr = o.Str("addr", ""), Fp = o.Str("fp", ""), Mac = o.Str("mac", ""), MacSet = o.Bool("macSet"), Group = o.Str("group", ""), Code = Vault.Open(o.Str("code", "")) ?? "", CodeRaw = Shut(o.Str("code", "")), Tok = Vault.Open(o.Str("tok", "")) ?? "", TokRaw = Shut(o.Str("tok", "")), TellOff = o.Bool("tellOff", true), TellOn = o.Bool("tellOn", true), TellRestart = o.Bool("tellRestart", true), State = o.Str("state", "new"), Said = o.Str("said"), Sure = o.Bool("sure"), Since = o.Long("since"), Boot = o.Long("boot"), Seen = o.Long("seen"), Hist = o.List("hist")?.OfType<Obj>().ToList() ?? new() };
 }
 
 public sealed class Peers(Host h)
 {
     readonly List<Peer> _l = new(); string P => Path.Combine(App.DataDir, "peers.json"); volatile bool _stop;
-    public void Start() { if (Demo.On) { lock (_l) _l.AddRange(DemoPeers()); return; } try { if (File.Exists(P)) foreach (var o in (Json.Parse(File.ReadAllText(P)) as List<object>)?.OfType<Obj>() ?? []) _l.Add(Peer.From(o)); } catch (Exception ex) { Log.Write("peers: " + ex.Message); } foreach (var p in _l) Go(p); }
-    public void Stop() { _stop = true; lock (_l) foreach (var p in _l) p.Cts?.Cancel(); Save(); }
-    void Save() { if (Demo.On) return; try { string t; lock (_l) t = Json.Write(_l.Select(p => (object)p.ToObj(true, true)).ToList()); App.WriteAtomic(P, t); } catch (Exception ex) { Log.Write("peers: " + ex.Message); } }
+    public void Start() { if (Demo.On) { lock (_l) _l.AddRange(DemoPeers()); return; } Store.Read(P, t => { var l = ((List<object>)Json.Parse(t)).OfType<Obj>().Select(Peer.From).ToList(); lock (_l) { _l.Clear(); _l.AddRange(l); } }); foreach (var p in _l) Go(p); }
+    public void Stop() { _stop = true; lock (_l) foreach (var p in _l) p.Cts?.Cancel(); if (_l.Count > 0) Save(); }
+    readonly object _sv = new();
+    void Save() { if (Demo.On) return; try { lock (_sv) { string t; lock (_l) t = Json.Write(_l.Select(p => (object)p.ToObj(true, true)).ToList()); Store.Write(P, t); } } catch (Exception ex) { Log.Write("peers: " + ex.Message); } }
     Peer Get(string id) { lock (_l) return _l.FirstOrDefault(x => x.Id == id) ?? throw new Fail("gone", L.S("목록에 없는 PC 입니다.", "That PC is not in the list.")); }
     public List<Obj> List(bool full) { lock (_l) return _l.OrderBy(x => x.Group).ThenBy(x => x.Name).Select(x => x.ToObj(false, full)).ToList(); }
 
@@ -59,8 +62,8 @@ public sealed class Peers(Host h)
     public object Set(Obj a)
     {
         Peer p; bool nw = a.Str("id") == null; if (nw) { lock (_l) if (_l.Count >= 60) throw new Fail("args", "60"); p = new Peer { Id = U.B64(U.Rand(9)) }; } else p = Get(a.Str("id"));
-        if (a.Has("addr") && a.Str("addr") != p.Addr || nw) { var ad = a.Str("addr", ""); if (ad.Length > 0) { var (host, port) = Split(ad); ad = $"{Show(host)}:{port}"; } var fp = nw || a.Has("fp") ? Norm(a.Str("fp")) : p.Fp; if (fp.Length != 64) throw new Fail("args", L.S("인증서 지문을 확인하지 않았습니다.", "The certificate fingerprint was not checked.")); if (p.Fp != fp) p.Tok = p.Ses = ""; p.Addr = ad; p.Fp = fp; }
-        if (a.Has("code")) p.Code = P2p.Code.Normalize(a.Str("code")) ?? ""; if (p.Addr.Length == 0 && p.Code.Length == 0) throw new Fail("args", "addr"); if (a.Str("name") is { } n || nw) p.Name = U.Clean(a.Str("name"), 40) is { Length: > 0 } x ? x : p.Addr; if (a.Has("group")) p.Group = U.Clean(a.Str("group"), 30); if (a.Has("mac")) { p.Mac = a.Str("mac", "").Trim().Length == 0 ? "" : string.Join(":", NetTools.ParseMac(a.Str("mac")).Select(b => b.ToString("X2"))); p.MacSet = p.Mac.Length > 0; }
+        if (a.Has("addr") && a.Str("addr") != p.Addr || nw) { var ad = a.Str("addr", ""); if (ad.Length > 0) { var (host, port) = Split(ad); ad = $"{Show(host)}:{port}"; } var fp = nw || a.Has("fp") ? Norm(a.Str("fp")) : p.Fp; if (fp.Length != 64) throw new Fail("args", L.S("인증서 지문을 확인하지 않았습니다.", "The certificate fingerprint was not checked.")); if (p.Fp != fp) { p.Tok = p.Ses = ""; p.TokRaw = null; } p.Addr = ad; p.Fp = fp; }
+        if (a.Has("code")) { p.Code = P2p.Code.Normalize(a.Str("code")) ?? ""; p.CodeRaw = null; } if (p.Addr.Length == 0 && p.Code.Length == 0) throw new Fail("args", "addr"); if (a.Str("name") is { } n || nw) p.Name = U.Clean(a.Str("name"), 40) is { Length: > 0 } x ? x : p.Addr; if (a.Has("group")) p.Group = U.Clean(a.Str("group"), 30); if (a.Has("mac")) { p.Mac = a.Str("mac", "").Trim().Length == 0 ? "" : string.Join(":", NetTools.ParseMac(a.Str("mac")).Select(b => b.ToString("X2"))); p.MacSet = p.Mac.Length > 0; }
         p.TellOff = a.Bool("tellOff", p.TellOff); p.TellOn = a.Bool("tellOn", p.TellOn); p.TellRestart = a.Bool("tellRestart", p.TellRestart); if (a.Str("pin") is { Length: > 3 and < 13 } pin && pin.All(char.IsAsciiDigit)) p.Pin = pin; if (nw) lock (_l) _l.Add(p); Save(); Go(p); Fire(p); return p.ToObj(false, true);
     }
     public object Del(string id) { var p = Get(id); if (p.Tok.Length > 0 && p.State == "on") Unlink(id); p.Cts?.Cancel(); lock (_l) _l.Remove(p); Save(); h.Fire("peer", new Obj("id", id, "gone", true)); return new Obj("ok", true); }
@@ -82,7 +85,7 @@ public sealed class Peers(Host h)
         var p = Get(id); if (p.Addr.Length == 0) throw new Fail("args", L.S("연결 코드로만 등록한 PC 는 앱을 이어 볼 수 없습니다. 주소를 넣어 주세요.", "A PC added only by connection code cannot be linked. Enter its address.")); pin = new string((pin ?? "").Where(char.IsAsciiDigit).Take(12).ToArray()); if (pin.Length < 4) throw new Fail("args", L.S("그 PC 에서 만든 PIN 을 넣으세요.", "Enter the PIN made on that PC."));
         var r = Post(p, "/api/auth/pin", new Obj("pin", pin, "name", "RackUp · " + h.Cfg.ShownName), null); if (r.Str("device") is not { Length: > 0 } t) { throw new Fail("once", L.S("한 번만 쓰는 PIN 입니다. 그 PC 에서 '이 기기는 계속 묻지 않음'으로 PIN 을 만드세요.", "That PIN is for one session. Make one with “Never ask this device again”.")); } p.Tok = t; p.Ses = r.Str("session"); Save(); Fire(p); var me = r.Sub("me"); return new Obj("ok", true, "role", me?.Str("role"), "apps", me?.Bool("apps") == true);
     }
-    public object Unlink(string id) { var p = Get(id); if (p.Tok.Length > 0) try { if (p.Ses.Length == 0) Login(p); Post(p, "/api/auth/logout", new Obj("forget", true), p.Ses); } catch { } p.Tok = p.Ses = ""; Save(); Fire(p); return new Obj("ok", true); }
+    public object Unlink(string id) { var p = Get(id); if (p.Tok.Length > 0) try { if (p.Ses.Length == 0) Login(p); Post(p, "/api/auth/logout", new Obj("forget", true), p.Ses); } catch { } p.Tok = p.Ses = ""; p.TokRaw = null; Save(); Fire(p); return new Obj("ok", true); }
     void Login(Peer p) { try { p.Ses = Post(p, "/api/auth/device", new Obj("device", p.Tok), null).Str("session") ?? ""; } catch (Fail f) when (f.Code == "login") { throw new Fail("unlinked", L.S("그 PC 에서 이 PC 의 연결을 지웠습니다. 다시 이으세요.", "That PC forgot this one. Link it again.")); } }
     /// <summary>이어 둔 PC 에 일 하나를 물음. 세션이 끝났으면 한 번 다시 들어감</summary>
     public object Ask(string id, string op, Obj a)

@@ -31,7 +31,7 @@ public sealed partial class Care
     Obj Snap(string id) => Snaps().FirstOrDefault(x => x.Str("id") == id) ?? throw new Fail("gone", L.S("그 기록이 없습니다.", "No such snapshot."));
     static Obj Brief(Obj s) => new("id", s["id"], "name", s["name"], "t", s["t"], "auto", s["auto"], "who", s["who"], "count", s.Sub("groups")?.Sum(g => (g.Value as Obj)?.Count ?? 0) ?? 0);
     public object SnapList(Ctx c) => new Obj("items", Snaps().Select(x => (object)Brief(x)).ToList(), "daily", S.Bool("daily"), "canDaily", Rules.Can(c));
-    public object SnapTake(Ctx c, Obj a) { lock (_snap) { var n = U.Clean(a.Str("name"), 60); return Brief(Keep_(Capture(n.Length > 0 ? n : L.S("이름 없는 기록", "Unnamed"), false, c.Who))); } }
+    public object SnapTake(Ctx c, Obj a) { lock (_snap) { if (Snaps().Count(x => !x.Bool("auto")) >= 20) throw new Fail("args", L.S("20개까지 둘 수 있습니다. 쓰지 않는 것을 먼저 지우세요.", "You can keep up to 20. Delete one you no longer need first.")); var n = U.Clean(a.Str("name"), 60); return Brief(Keep_(Capture(n.Length > 0 ? n : L.S("이름 없는 기록", "Unnamed"), false, c.Who))); } }
     Obj Keep_(Obj s)
     {
         if (Demo.On) { _demoSnaps.Add(s); return s; } App.WriteAtomic(FileOf(s), Json.Write(s)); var l = Snaps(); foreach (var x in l.Where(x => x.Bool("auto")).Skip(7).Concat(l.Where(x => !x.Bool("auto")).Skip(20))) try { File.Delete(FileOf(x)); } catch { } h.Fire("care", new Obj("snap", true)); return s;

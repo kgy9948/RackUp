@@ -59,7 +59,7 @@ private fun AppSheet(p: Pc, a: JSONObject, list: JSONObject, again: () -> Unit, 
         if (!can) return@Sheet
         fun go(act: String, title: String, ask: String?, danger: Boolean) {
             val args = obj("id" to id, "act" to act); val done: suspend (Any?) -> Unit = { r -> val x = r as? JSONObject; val j = x?.optJSONObject("job"); undo = x?.optJSONObject("undo"); if (j != null && !j.yes("done") && j.str("id").isNotEmpty()) { say = t("$title: 하는 중입니다", "$title: working"); var k: JSONObject = j; while (!k.yes("done")) { delay(900); k = runCatching { Hub.askObj(p, "job.get", obj("id" to j.str("id"))) }.getOrNull() ?: break }; say = k.str("error").ifEmpty { t("$title: 끝났습니다", "$title: done") } } else say = x?.str("text")?.ifEmpty { null } ?: x?.str("note")?.ifEmpty { null } ?: t("$title: 했습니다", "$title: done"); again() }
-            if (danger || ask != null) Act.sure(p, "$name: $title", ask ?: t("PC 에서 바로 적용됩니다.", "Applied on the PC right away."), title, "now.act", args, done) else Act.run(p, "now.act", args, null, done)
+            if (danger || ask != null) Act.sure(p, "$name: $title", ask ?: t("PC 에서 바로 적용됩니다.", "Applied on the PC right away."), title, "now.act", args, done = done) else Act.run(p, "now.act", args, null, done)
         }
         FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
             if (ctl.yes("start")) NowBtn(t("켜기", "Start"), kind = Kind.FILL) { go("start", t("켜기", "Start"), null, false) }

@@ -70,13 +70,38 @@ public static class App
     /// <summary>파일을 통째로 바꿔 쓰기 (쓰는 중 꺼져도 옛 파일이 남음). Linux 는 0600</summary>
     public static void WriteAtomic(string path, byte[] data)
     {
-        var tmp = path + ".tmp" + Environment.ProcessId;
+        var tmp = path + ".tmp" + Environment.ProcessId + "-" + Environment.CurrentManagedThreadId;
         var fo = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write, Share = FileShare.None };
         if (!Win) fo.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var f = new FileStream(tmp, fo)) { f.Write(data); f.Flush(true); }
-        File.Move(tmp, path, true);
+        try
+        {
+            using (var f = new FileStream(tmp, fo)) { f.Write(data); f.Flush(true); }
+            // 검사 프로그램이 잠깐 잡고 있는 일이 있어 조금 기다렸다가 다시
+            for (int i = 0; ; i++) try { File.Move(tmp, path, true); return; } catch (Exception ex) when (i < 8 && ex is IOException or UnauthorizedAccessException && File.Exists(tmp)) { Thread.Sleep(60); }
+        }
+        catch { try { File.Delete(tmp); } catch { } throw; }
     }
+    /// <summary>쓰다가 꺼져서 남은 임시 파일 치우기 (켜질 때 한 번)</summary>
+    public static void Sweep() { try { foreach (var f in Directory.GetFiles(DataDir, "*.tmp*")) if (System.Text.RegularExpressions.Regex.IsMatch(f, @"\.(json|bin|key|bak)\.tmp\d+(-\d+)?$")) try { if (DateTime.UtcNow - File.GetLastWriteTimeUtc(f) > TimeSpan.FromMinutes(2)) File.Delete(f); } catch { } } catch { } }
     public static void WriteAtomic(string path, string text) => WriteAtomic(path, new UTF8Encoding(false).GetBytes(text));
+}
+
+/// <summary>잃으면 안 되는 파일(설정 · 기기 · 다른 PC)의 읽기와 쓰기. 깨졌으면 바로 앞의 것(.bak)으로 되살리고 깨진 것은 .bad 로 남김.
+/// 아예 읽지 못한 파일은 이번에 켜져 있는 동안 덮어쓰지 않음: 잠깐 못 읽었다고 빈 목록으로 바꿔 쓰던 것을 막음</summary>
+public static class Store
+{
+    static readonly HashSet<string> _hold = new(StringComparer.OrdinalIgnoreCase); public static readonly List<string> Restored = new(), Lost = new();
+    public static void Read(string p, Action<string> take)
+    {
+        if (!File.Exists(p)) return; string s = null; for (int i = 0; ; i++) try { s = File.ReadAllText(p); break; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { if (i < 30) { Thread.Sleep(100); continue; } Log.Write("cannot read " + Path.GetFileName(p) + ": " + ex.Message); lock (_hold) _hold.Add(p); Lost.Add(Path.GetFileName(p)); return; }
+        try { take(s); return; } catch (Exception ex) { Log.Write("broken " + Path.GetFileName(p) + ": " + ex.Message); try { File.Copy(p, p + ".bad", true); } catch { } }
+        try { if (File.Exists(p + ".bak")) { take(File.ReadAllText(p + ".bak")); Restored.Add(Path.GetFileName(p)); Log.Write("restored " + Path.GetFileName(p)); return; } } catch (Exception ex) { Log.Write("broken backup " + Path.GetFileName(p) + ": " + ex.Message); } Lost.Add(Path.GetFileName(p));
+    }
+    public static void Write(string p, string text)
+    {
+        lock (_hold) if (_hold.Contains(p)) throw new IOException(L.S($"켤 때 {Path.GetFileName(p)} 를 읽지 못해 덮어쓰지 않았습니다. RackUp 을 다시 켜세요.", $"{Path.GetFileName(p)} could not be read at start, so it is not overwritten. Restart RackUp."));
+        App.WriteAtomic(p, text); App.WriteAtomic(p + ".bak", text);
+    }
 }
 
 public static class Log
@@ -140,7 +165,8 @@ public static class U
         if (stdin != null) p.StandardInput.Write(stdin);
         p.StandardInput.Close();
         if (!p.WaitForExit(ms)) { try { p.Kill(true); } catch { } throw new Fail("timeout", L.S("시간이 너무 오래 걸려 멈췄습니다: ", "Timed out: ") + Path.GetFileName(file)); }
-        p.WaitForExit();
+        // 끝난 프로그램이 켜 둔 다른 프로그램이 출력 통로를 쥐고 있으면 끝없이 기다리게 됨: 조금만 더 기다리고 받은 데까지
+        if (!Task.WaitAll([o, e], 5000)) return (p.ExitCode, o.IsCompleted ? o.Result : "");
         var err = e.Result; var os = o.Result;
         return (p.ExitCode, os.Length > 0 && err.Length > 0 ? os + "\n" + err : os + err);
     }
@@ -168,7 +194,7 @@ public static class U
         using var p = Process.Start(si); p.StandardInput.Close();
         var o = p.StandardOutput.ReadToEndAsync(); var e = p.StandardError.ReadToEndAsync();
         if (!p.WaitForExit(ms)) { try { p.Kill(true); } catch { } throw new Fail("timeout", L.S("시간이 너무 오래 걸려 멈췄습니다.", "Timed out.")); }
-        p.WaitForExit();
+        if (!Task.WaitAll([o, e], 15000)) throw new Fail("timeout", L.S("시간이 너무 오래 걸려 멈췄습니다.", "Timed out."));
         if (p.ExitCode != 0)
         {
             var t = e.Result; if (t.Contains("Access is denied") || t.Contains("0x80070005") || t.Contains("UnauthorizedAccess") || t.Contains("PermissionDenied")) throw new NeedAdmin();

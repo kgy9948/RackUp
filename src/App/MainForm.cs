@@ -119,10 +119,12 @@ namespace RackUpApp
 
         // ═══ 앱 설정 ═══
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        /// <summary>작업 관리자의 '시작 앱'에서 끈 표시. 이것이 있으면 Run 에 적혀 있어도 켜지지 않음 → 꺼진 것으로 보이고, 다시 켜면 함께 지움</summary>
+        const string OkKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
         internal static bool AutoStart
         {
-            get { if (Program.Demo || Program.Quiet) return Kit.GetBool("test.autostart", false); try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) return k?.GetValue("RackUp") is string v && v.IndexOf(Kit.ExePath, StringComparison.OrdinalIgnoreCase) >= 0; } catch { return false; } }
-            set { if (Program.Demo || Program.Quiet) { Kit.Set("test.autostart", value); return; } using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) k.SetValue("RackUp", "\"" + Kit.ExePath + "\" --tray"); else k.DeleteValue("RackUp", false); }
+            get { if (Program.Demo || Program.Quiet) return Kit.GetBool("test.autostart", false); try { using (var k = Registry.CurrentUser.OpenSubKey(RunKey)) if (!(k?.GetValue("RackUp") is string v && v.IndexOf(Kit.ExePath, StringComparison.OrdinalIgnoreCase) >= 0)) return false; using (var ok = Registry.CurrentUser.OpenSubKey(OkKey)) return !(ok?.GetValue("RackUp") is byte[] b && b.Length > 0 && (b[0] & 1) == 1); } catch { return false; } }
+            set { if (Program.Demo || Program.Quiet) { Kit.Set("test.autostart", value); return; } using (var k = Registry.CurrentUser.CreateSubKey(RunKey)) if (value) { k.SetValue("RackUp", "\"" + Kit.ExePath + "\" --tray"); using (var ok = Registry.CurrentUser.OpenSubKey(OkKey, true)) ok?.DeleteValue("RackUp", false); } else k.DeleteValue("RackUp", false); }
         }
         internal static readonly string[] Themes = { "auto", "light", "dark" }; internal static readonly string[] Langs = { "auto", "ko", "en" };
         static TCheck Sw(string text, bool on, Action<bool> set) { var c = new TCheck(text) { Checked = on }; c.CheckedChanged += (s, e) => set(c.Checked); return c; }

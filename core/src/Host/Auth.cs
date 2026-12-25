@@ -25,7 +25,7 @@ public sealed class Grant
 
 public sealed class PairRequest
 {
-    public string Id, Secret, Name, Ip, Kind, State = "wait"; public Net Net; public long Created; public Grant Grant; public string Pin; public long PinUntil; public int Fails; public string Match;
+    public string Id, Secret, Name, Ip, Kind, State = "wait"; public Net Net; public long Created; public Grant Grant; public string Pin; public long PinUntil; public int Fails; public string Match, Bucket;
     public Obj ToObj() => new("id", Id, "name", Name, "ip", Ip, "net", Net.Key(), "kind", Kind, "state", State, "created", Created, "match", Match);
 }
 
@@ -164,7 +164,7 @@ public sealed class Auth
             if (_denied.TryGetValue(bucket, out var d) && d > now) throw new Fail("denied", L.S("PC 에서 거절했습니다. 잠시 뒤에 다시 요청하세요.", "The PC said no. Try again later."));
             if (!Asks.Take(bucket)) throw new Fail("busy", L.S("연결 요청을 너무 자주 보냈습니다. 30초 뒤에 다시 하세요.", "Too many requests. Try again in 30 seconds.")); foreach (var old in _pairs.Values.Where(x => x.Ip == ip).ToList()) _pairs.Remove(old.Id);
             if (_pairs.Count >= 5) throw new Fail("busy", L.S("다른 연결 요청을 처리하고 있습니다.", "Other requests are waiting."));
-            var r = new PairRequest { Id = U.B64(U.Rand(9)), Secret = U.B64(U.Rand(24)), Name = U.Clean(name, 40) is { Length: > 0 } n ? n : L.S("이름 없는 기기", "Unnamed device"), Ip = ip, Net = net, Kind = kind == "app" ? "app" : "web", Created = now, Match = RandomNumberGenerator.GetInt32(10, 100).ToString() };
+            var r = new PairRequest { Id = U.B64(U.Rand(9)), Secret = U.B64(U.Rand(24)), Name = U.Clean(name, 40) is { Length: > 0 } n ? n : L.S("이름 없는 기기", "Unnamed device"), Ip = ip, Net = net, Bucket = bucket, Kind = kind == "app" ? "app" : "web", Created = now, Match = RandomNumberGenerator.GetInt32(10, 100).ToString() };
             _pairs[r.Id] = r; _audit?.Add(r.Name, ip, net.Key(), "pair.ask", "", true);
             Fire("pair", r.ToObj()); return r;
         }
@@ -187,7 +187,7 @@ public sealed class Auth
             return r.Pin;
         }
     }
-    public void Deny(string id) { lock (_lk) { if (!_pairs.Remove(id ?? "", out var r)) return; r.State = "denied"; _denied[r.Ip] = _clock() + 600; _audit?.Add(L.S("이 PC", "This PC"), "", "loop", "pair.deny", r.Name, true); Fire("pair", r.ToObj()); } }
+    public void Deny(string id) { lock (_lk) { if (!_pairs.Remove(id ?? "", out var r)) return; r.State = "denied"; _denied[r.Bucket ?? r.Ip] = _clock() + 600; _audit?.Add(L.S("이 PC", "This PC"), "", "loop", "pair.deny", r.Name, true); Fire("pair", r.ToObj()); } }
     public string PairState(string id, string secret) { lock (_lk) { Sweep(_clock()); return _pairs.TryGetValue(id ?? "", out var r) && U.Same(r.Secret, secret) ? r.State : "gone"; } }
 
     // ── ② 미리 만든 PIN ──
@@ -238,12 +238,12 @@ public sealed class Auth
         Gate(net, bucket);
         Account a; lock (_lk) a = _cfg.Accounts.FirstOrDefault(x => x.Name.Equals(account ?? "", StringComparison.OrdinalIgnoreCase));
         if (!await _pw.WaitAsync(3000)) throw new Fail("busy", L.S("잠시 뒤에 다시 해 보세요.", "Try again in a moment."));
-        bool ok; try { ok = await Task.Run(() => Pw.Check(pw, a?.Hash)); } finally { _pw.Release(); }
+        bool ok; try { Gate(net, bucket); ok = await Task.Run(() => Pw.Check(pw, a?.Hash)); } finally { _pw.Release(); }   // 한꺼번에 밀어 넣은 추측도 줄을 서는 동안 잠기면 거절
         lock (_lk)
         {
             var wrong = L.S("이름이나 암호 또는 일회용 코드가 맞지 않습니다.", "Wrong name, password or one-time code.");
             if (!ok) throw Bad(net, bucket, ip, account, "login.password", wrong);
-            if (a.Totp.Length > 0)
+            Lost(a); if (a.Totp.Length > 0)
             {
                 if (string.IsNullOrEmpty(code)) throw new Fail("need_totp", L.S("인증 앱의 6자리 코드를 넣으세요.", "Enter the 6-digit code from your authenticator."));
                 long st = Totp.Check(a.Totp, code, _clock(), a.TotpStep); if (st == 0) throw Bad(net, bucket, ip, account, "login.totp", wrong);
@@ -255,6 +255,9 @@ public sealed class Auth
         }
     }
 
+    /// <summary>일회용 코드가 켜진 계정인데 그 열쇠를 읽을 수 없으면(다른 PC 로 옮긴 설정, Windows 암호 초기화) 암호만으로 들이지 않음</summary>
+    static void Lost(Account a) { if (a.Sealed != null) throw new Fail("totp_lost", L.S("이 계정의 일회용 코드 열쇠를 이 PC 에서 읽을 수 없습니다. PC 앞의 RackUp 에서 일회용 코드를 껐다가 다시 켜세요.", "The one-time code key of this account cannot be read on this PC. Turn one-time codes off and on again in RackUp at the PC.")); }
+
     // ── ④ 기억한 기기 ──
     public Session WithDevice(Net net, string ip, string bucket, string token)
     {
@@ -264,6 +267,8 @@ public sealed class Auth
         {
             long now = _clock(); var d = _cfg.Devices.FirstOrDefault(x => U.Same(x.Hash, h)); if (d == null) return null;
             if (!d.Nets.Contains(net.Key())) throw new Fail("net", L.S("이 기기는 이 네트워크에서 접속할 수 없게 되어 있습니다.", "This device may not connect from this network."));
+            // 브라우저를 켜면 탭마다 한 번씩 들어옴: 방금 만든 접속을 함께 씀 (횟수를 탭 수만큼 쓰고, 마지막 탭의 쿠키 때문에 앞의 탭이 모두 막히던 것)
+            if (_s.Values.FirstOrDefault(x => x.DeviceId == d.Id && x.Via == "device" && x.Kind == (d.Kind == "app" ? "app" : "web") && x.Net == net && x.Ip == ip && now - x.Created <= 8 && !Dead(x, now)) is { } same) { same.Seen = now; return same; }
             if (d.Trust == "multi")
             {
                 if (d.Until > 0 && d.Until < now || d.Left == 0) { _cfg.Devices.Remove(d); _cfg.Save(); _audit?.Add(d.Name, ip, net.Key(), "login.device", "", false, "expired"); return null; }
@@ -328,7 +333,7 @@ public sealed class Auth
     public bool RemoveDevice(string id) { if (string.IsNullOrEmpty(id)) return false; lock (_lk) { int n = _cfg.Devices.RemoveAll(d => d.Id == id); foreach (var s in _s.Values.Where(x => x.DeviceId == id).ToList()) Revoke(s.Id); if (n > 0) _cfg.Save(); return n > 0; } }
     /// <summary>기기의 권한이 바뀌면 이미 열린 세션도 새로 로그인하게</summary>
     public void DropDeviceSessions(string id) { if (string.IsNullOrEmpty(id)) return; lock (_lk) foreach (var s in _s.Values.Where(x => x.DeviceId == id).ToList()) Revoke(s.Id); }
-    public void DropAccountSessions(string name) { if (string.IsNullOrEmpty(name)) return; lock (_lk) foreach (var s in _s.Values.Where(x => x.Account == name).ToList()) Revoke(s.Id); }
+    public void DropAccountSessions(string name) { if (string.IsNullOrEmpty(name)) return; lock (_lk) foreach (var s in _s.Values.Where(x => string.Equals(x.Account, name, StringComparison.OrdinalIgnoreCase)).ToList()) Revoke(s.Id); }
     /// <summary>모두 끊기. forget = 기억한 기기도 지움</summary>
     public int KickAll(bool forget, string except = null)
     {
@@ -353,12 +358,12 @@ public sealed class Auth
         Gate(s.Net, bucket);
         Account a; lock (_lk) a = _cfg.Accounts.FirstOrDefault(x => x.Name.Equals(s.Account ?? account ?? "", StringComparison.OrdinalIgnoreCase));
         if (!await _pw.WaitAsync(3000)) throw new Fail("busy", L.S("잠시 뒤에 다시 해 보세요.", "Try again in a moment."));
-        bool ok; try { ok = await Task.Run(() => Pw.Check(pw, a?.Hash)); } finally { _pw.Release(); }
+        bool ok; try { Gate(s.Net, bucket); ok = await Task.Run(() => Pw.Check(pw, a?.Hash)); } finally { _pw.Release(); }
         lock (_lk)
         {
             var wrong = L.S("암호나 일회용 코드가 맞지 않습니다.", "Wrong password or one-time code.");
             if (!ok || a.Role < s.Role) throw Bad(s.Net, bucket, s.Ip, s.Name, "confirm", wrong);
-            if (a.Totp.Length > 0) { long st = Totp.Check(a.Totp, code, _clock(), a.TotpStep); if (st == 0) throw Bad(s.Net, bucket, s.Ip, s.Name, "confirm", wrong); a.TotpStep = st; _cfg.Save(); }
+            Lost(a); if (a.Totp.Length > 0) { long st = Totp.Check(a.Totp, code, _clock(), a.TotpStep); if (st == 0) throw Bad(s.Net, bucket, s.Ip, s.Name, "confirm", wrong); a.TotpStep = st; _cfg.Save(); }
             Locks.Ok("ip:" + bucket); s.Proof = _clock(); _audit?.Add(s.Name, s.Ip, s.Net.Key(), "confirm", "", true);
         }
     }
