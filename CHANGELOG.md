@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1 (2026-12-25) — 창 크기와 업데이트 고침 · Window size and update fixes
+- RackUp 창과 다른 PC 를 보는 창이 최대화 · 최소화에서 돌아올 때마다 아래로 길어지던 문제를 고쳤습니다
+- 앱 안에서 업데이트하면 지금 쓰는 RackUp 이 그 자리에서 바뀝니다. 모든 사용자용으로 폴더를 직접 골라 설치했을 때 사용자 폴더에 하나 더 깔리고 쓰던 것은 옛 버전으로 남던 문제를 고쳤습니다 (PC)
+
+---
+- The RackUp window and the windows for other PCs no longer stretch downwards each time they come back from maximised or minimised
+- Updating from inside the app now replaces the RackUp you use. If it was installed for all users in a folder of your choice, a second copy went into your user folder and the one in use stayed old (PC)
+
 ## 0.10.0 (2026-12-25) — 돌보기 · Care
 - **오늘의 PC**: 하루를 몇 줄로 봅니다. 켜져 있던 시간, 가장 바쁘고 뜨거웠던 때, 줄어든 공간, 갑자기 꺼진 앱. 한눈에 화면 맨 앞에도 나오고, 6일 전까지 넘겨 볼 수 있습니다
 - **바로 고침**: 멈춰 있는 서비스, 없는 파일을 켜려는 시작 프로그램처럼 확실한 것만 카드로 보여 줍니다. 무엇을 할지 먼저 보여 주고 그대로만 하며, 한 일은 되돌립니다. 지울 것을 고르는 일은 맡기지 않습니다
