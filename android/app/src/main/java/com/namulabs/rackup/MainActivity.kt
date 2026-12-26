@@ -16,10 +16,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.namulabs.rackup.core.PairLink
 import com.namulabs.rackup.ui.*
 import com.namulabs.theme.*
+
+/** 켤 때 나오는 'Android 개발자 확인' 안내의 색 (설정 '안내 다시 보기'도 같이 씀) */
+internal fun warnLook(c: android.content.Context) = NowThemes.look(NowBoot.systemDark(c)).let { FreeDroidWarn.Look(it.surface.toArgb(), it.text.toArgb(), it.sub.toArgb(), it.line.toArgb(), it.accent.toArgb(), it.cardRadius.value) }
 
 class MainActivity : ComponentActivity() {
     private var locked by mutableStateOf(false); private var asking = false
@@ -28,8 +32,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(b); AfterUpdate.korean = { Lang.ko }; AfterUpdate.seen(this); enableEdgeToEdge(); locked = Prefs.lock; if (b == null) take(intent)
         setContent { NowLook { Surface(Modifier.fillMaxSize(), color = LocalLook.current.window) { if (locked) Locked(::askLock) else if (Prefs.firstRun) FirstRun() else Root() }; if (!locked) { Asks(); LaunchedEffect(Unit) { kotlinx.coroutines.delay(3000); Updater.quiet() }; UpdateDialog() } } }
         NowBoot.play(this, b, NowThemes.isDark(this))
+        FreeDroidWarn.korean = { Lang.ko }; FreeDroidWarn.attach(this, b, { warnLook(this) }, ready = { !locked && !Prefs.firstRun && Ui.pair == null && !NowBoot.showing })
     }
-    override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); take(i) }
+    override fun onNewIntent(i: Intent) { super.onNewIntent(i); FreeDroidWarn.newIntent(this, i); setIntent(i); take(i) }
     private fun take(i: Intent?) {
         i ?: return; val link = i.dataString
         if (link != null && PairLink.isOurs(link) && Prefs.wasLinked(link)) { i.data = null; return }

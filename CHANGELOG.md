@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.10.3 (2026-12-26) — Android 개발자 확인 안내 · Android developer verification notice
+- **Android 0.10.3**: 앱을 켜면 Google 의 'Android 개발자 확인' 제도를 알려 주는 안내가 나옵니다. 이번만 닫기 · 다음 업데이트까지 닫기 · 평생 보지 않기 중에서 고르고, 설정에서 다시 볼 수 있습니다
+- '고장 예보'(실험실)가 오전에는 모은 날을 하루 적게 세던 것을 고쳤습니다. 지난 시간이 아니라 날짜로 셉니다
+- Android: 테마나 글자 크기를 바꾸면 파일 화면이 폴더 목록 맨 앞으로 돌아가던 것을 고쳤습니다
+
+---
+- **Android 0.10.3**: A notice about Google's Android developer verification appears when the app opens. Close it once, until the next update or for good; Settings can bring it back
+- 'Early signs' (Labs) counted one day too few before noon. It counts dates now, not elapsed hours
+- Android: after a change of theme or letter size, the Files page stays in the folder you had open
+
 ## 0.10.2 (2026-12-25) — 잃지 않기 · Nothing lost
 **설정과 접속**
 - 전원이 나가거나 다른 프로그램이 잡고 있어 설정 파일을 읽지 못하면 빈 설정으로 시작해 기억한 기기 · 계정 · 규칙 · 다른 PC 목록을 모두 덮어쓰던 문제를 고쳤습니다. 깨진 파일은 바로 앞의 것으로 되살리고 알려 줍니다

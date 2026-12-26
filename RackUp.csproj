@@ -15,7 +15,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>0.10.2</Version>
+    <Version>0.10.3</Version>
     <Product>RackUp</Product>
     <Company>NAMU.LABS</Company>
     <AssemblyTitle>RackUp</AssemblyTitle>

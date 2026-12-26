@@ -13,7 +13,6 @@ import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
@@ -33,10 +32,13 @@ private object Xfer { var name by mutableStateOf(""); var part by mutableStateOf
     fun run(title: String, f: suspend CoroutineScope.() -> String) { if (on) { Ui.say = t("하던 전송이 끝난 뒤에 하세요.", "Wait for the current transfer to finish."); return }; on = true; name = title; part = null; note = null
         job = Hub.io.launch { val r = try { f() } catch (e: CancellationException) { t("그만두었습니다.", "Cancelled.") } catch (e: Throwable) { Log.add("xfer: ${e.message}"); Ui.why(if (e is RackFail) e else Rack.map(e)) }; withContext(NonCancellable + Dispatchers.Main) { on = false; note = r } } } }
 
+/** 열어 둔 폴더. 테마나 글자 크기가 바뀌면 화면이 새로 만들어지므로 화면 밖에 두고, 쪽을 떠나면 잊음 */
+private object At { val path = HashMap<String, androidx.compose.runtime.MutableState<String>>(); private val nm = HashMap<String, androidx.compose.runtime.snapshots.SnapshotStateMap<String, String>>(); fun names(p: Pc) = nm.getOrPut(p.id) { mutableStateMapOf() }; fun of(p: Pc) = path.getOrPut(p.id) { mutableStateOf("/") } }
+
 @Composable
 fun Files(p: Pc, back: (() -> Unit)?) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current; var path by rememberSaveable { mutableStateOf("/") }; val s = rememberLoad(p, path) { Hub.askObj(p, "file.list", obj("path" to path)) }; val l = LocalLook.current; var pick by remember { mutableStateOf<JSONObject?>(null) }; var mk by remember { mutableStateOf(false) }; var ren by remember { mutableStateOf<JSONObject?>(null) }; var clip by remember { mutableStateOf<Pair<JSONObject, Boolean>?>(null) }
-    val o = s.value; val write = o?.yes("write") == true && p.operate && path != "/"; val names = remember { mutableStateMapOf<String, String>() }; val upTo = { val q = path.trimEnd('/').substringBeforeLast('/', ""); path = q.ifEmpty { "/" } }
+    val ctx = androidx.compose.ui.platform.LocalContext.current; var path by At.of(p); androidx.compose.runtime.DisposableEffect(p.id) { onDispose { if ((ctx as? android.app.Activity)?.isChangingConfigurations != true) At.path.remove(p.id) } }; val s = rememberLoad(p, path) { Hub.askObj(p, "file.list", obj("path" to path)) }; val l = LocalLook.current; var pick by remember { mutableStateOf<JSONObject?>(null) }; var mk by remember { mutableStateOf(false) }; var ren by remember { mutableStateOf<JSONObject?>(null) }; var clip by remember { mutableStateOf<Pair<JSONObject, Boolean>?>(null) }
+    val o = s.value; val write = o?.yes("write") == true && p.operate && path != "/"; val names = At.names(p); val upTo = { val q = path.trimEnd('/').substringBeforeLast('/', ""); path = q.ifEmpty { "/" } }
     BackHandler(path != "/") { upTo() }
     var saving by remember { mutableStateOf<JSONObject?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u -> val f = saving; saving = null; if (u != null && f != null) Xfer.run(f.str("name")) { val out = ctx.contentResolver.openOutputStream(u, "w") ?: throw RackFail("io", t("저장할 곳을 열지 못했습니다.", "Could not open the destination.")); try { out.use { w -> Hub.use(p) { ses -> Rack.down(p.addr, p.fp, ses, f.str("path")) { i, n -> copy(i, w, n) } } }; t("${f.str("name")} 을(를) 받았습니다.", "Saved ${f.str("name")}.") } catch (e: Throwable) { runCatching { android.provider.DocumentsContract.deleteDocument(ctx.contentResolver, u) }; throw e } } }
