@@ -8,13 +8,14 @@ public static partial class Ops
 {
     static readonly bool W = App.Win;
     static object Ok => new Obj("ok", true);
+    static Fail FwOnly => new("unsupported", L.S("리눅스에서는 방화벽을 보여 주기만 합니다. 터미널에서 직접 바꾸세요.", "On Linux the firewall is only shown. Change it yourself in a terminal."));
 
     static void Register()
     {
         const Role V = Role.View, O = Role.Operate, A = Role.Admin;
         // ── 한눈에 ──
         Add("sys.info", "system", V, (c, a) => { var o = W ? WHw.Info() : LSys.Info(); if (c.H?.Cfg.HideName == true && !c.Local) { o["host"] = c.H.Cfg.ShownName; o["user"] = ""; } o["name"] = c.H?.Cfg.ShownName ?? Environment.MachineName; return o; });
-        Add("sys.stats", "system", V, (c, a) => c.H.Col.Last ?? c.H.Col.SampleNow());
+        Add("sys.stats", "system", V, (c, a) => { if (c.S?.Via == "local" && a.Bool("look")) c.H.Col.Looking(); return c.H.Col.Last ?? c.H.Col.SampleNow(); });
         Add("sys.history", "system", V, (c, a) => c.H.Hist.Read(Need(a, "range"), a.Strs("keys")));
         // ── 돌보기: 오늘의 PC · 바로 고침 · 전후 비교 (하는 일은 모두 위아래의 op 를 부른 사람의 권한으로 다시 지남) ──
         Add("care.today", "care", V, (c, a) => c.H.Care.Today(c, Math.Clamp(a.Int("back"), 0, 6)), quiet: true); Add("care.log", "care", V, (c, a) => c.H.Care.Acts(c, Math.Clamp(a.Int("max", 50), 1, 200)), quiet: true);
@@ -48,8 +49,8 @@ public static partial class Ops
         Add("task.act", "task", O, (c, a) => { if (a.Str("act") is "delete" or "enable" or "disable" && !c.InHelper && c.Role < A) throw new Fail("forbidden", L.S("관리자 권한의 접속만 할 수 있습니다.", "Only an admin connection can do that.")); return W ? WTasks.Act(Need(a, "path"), Need(a, "act")) : LTasks.Act(Need(a, "path"), Need(a, "act")); }, danger: true, elevate: true);
         // 새 작업은 도우미로 넘기지 않음 (SYSTEM 으로 아무 명령이나 돌리는 길이 되지 않게)
         Add("task.new", "task", A, (c, a) => W ? WTasks.Create(Need(a, "name"), Need(a, "cmd"), Need(a, "when"), a.Str("time"), a.Str("day")) : LTasks.Create(Need(a, "name"), Need(a, "cmd"), Need(a, "when"), a.Str("time"), a.Str("day")), danger: true);
-        Add("startup.list", "startup", V, (c, a) => WStartup.List());
-        Add("startup.set", "startup", O, (c, a) => WStartup.Set(Need(a, "id"), a.Bool("on")), elevate: true);
+        Add("startup.list", "startup", V, (c, a) => W || App.Demo ? WStartup.List() : LStartup.List());
+        Add("startup.set", "startup", O, (c, a) => W ? WStartup.Set(Need(a, "id"), a.Bool("on")) : LStartup.Set(Need(a, "id"), a.Bool("on")), elevate: W);
         // ── 저장소 · 정리 ──
         Add("disk.volumes", "storage", V, (c, a) => W ? WDisks.Volumes() : LDisks.Volumes());
         Add("disk.physical", "storage", V, (c, a) => W ? WDisks.Physical() : LDisks.Physical(), prefer: true);
@@ -82,9 +83,9 @@ public static partial class Ops
         Add("net.ping", "network", O, (c, a) => NetTools.Ping(Need(a, "host", 253), Math.Clamp(a.Int("count", 4), 1, 20)), quiet: true); Add("net.trace", "network", O, (c, a) => NetTools.Trace(Need(a, "host", 253)), quiet: true); Add("net.lookup", "network", O, (c, a) => NetTools.Lookup(Need(a, "host", 253)), quiet: true);
         Add("net.wol", "network", O, (c, a) => NetTools.Wake(Need(a, "mac", 20))); Add("net.scan", "network", O, (c, a) => NetTools.Neighbours(), quiet: true);
         Add("fw.list", "firewall", V, (c, a) => W ? WNet.Firewall() : LNet.Firewall(), prefer: !W);
-        Add("fw.add", "firewall", A, (c, a) => W ? WNet.FwAdd(a.Str("name"), a.Str("dir"), a.Str("proto"), a.Str("port"), a.Bool("allow", true), a.Str("profile")) : LNet.FwAdd(a.Str("proto"), a.Str("port"), a.Bool("allow", true)), danger: true, elevate: true);
-        Add("fw.del", "firewall", A, (c, a) => W ? WNet.FwDel(Need(a, "id")) : LNet.FwDel(Need(a, "id")), danger: true, elevate: true);
-        Add("fw.set", "firewall", A, (c, a) => W ? WNet.FwSet(Need(a, "id"), a.Bool("on")) : throw new Fail("unsupported", L.S("규칙을 지우고 다시 만드세요.", "Delete the rule and add it again.")), danger: true, elevate: true);
+        Add("fw.add", "firewall", A, (c, a) => W ? WNet.FwAdd(a.Str("name"), a.Str("dir"), a.Str("proto"), a.Str("port"), a.Bool("allow", true), a.Str("profile")) : throw FwOnly, danger: true, elevate: W);
+        Add("fw.del", "firewall", A, (c, a) => W ? WNet.FwDel(Need(a, "id")) : throw FwOnly, danger: true, elevate: W);
+        Add("fw.set", "firewall", A, (c, a) => W ? WNet.FwSet(Need(a, "id"), a.Bool("on")) : throw FwOnly, danger: true, elevate: W);
         // ── 공유 · 사용자 ──
         Add("share.list", "share", V, (c, a) => W ? WUsers.Shares() : LUsers.Shares(), prefer: true);
         Add("share.add", "share", A, (c, a) => W ? WUsers.ShareAdd(a.Str("name"), a.Str("path"), a.Str("note")) : LUsers.ShareAdd(a.Str("name"), a.Str("path"), a.Str("note")), danger: true, elevate: true);
@@ -97,11 +98,11 @@ public static partial class Ops
         Add("user.group", "user", A, (c, a) => W ? WUsers.Group(a.Str("group"), a.Str("user"), a.Bool("on")) : LUsers.Group(a.Str("group"), a.Str("user"), a.Bool("on")), danger: true, elevate: true);
         // ── 업데이트 · 이벤트 · 프로그램 · 하드웨어 ──
         Add("upd.state", "update", V, (c, a) => W ? WUpdate.State(a.Bool("fresh")) : LUpdate.State(a.Bool("fresh")));
-        Add("upd.install", "update", A, (c, a) => W ? WUpdate.Install() : LUpdate.Install(), danger: true, elevate: true);
+        Add("upd.install", "update", A, (c, a) => W ? WUpdate.Install() : LUpdate.Install(), danger: true, elevate: W);
         Add("evt.read", "event", O, (c, a) => W ? WEvents.Read(Need(a, "channel"), a.Int("level"), Math.Clamp(a.Int("hours", 24), 0, 24 * 366), a.Str("source"), a.Int("max", 200)) : LEvents.Read(Need(a, "channel"), a.Int("level"), Math.Clamp(a.Int("hours", 24), 0, 24 * 366), a.Str("source"), a.Int("max", 200)), elevate: true, quiet: true);
         Add("evt.channels", "event", O, (c, a) => (W ? WEvents.Channels : LEvents.Channels).ToList(), quiet: true);
         Add("app.list", "app", V, (c, a) => W ? WApps.List() : LApps.List());
-        Add("app.uninstall", "app", A, (c, a) => W ? WApps.Uninstall(Need(a, "id"), a.Bool("quiet")) : LApps.Uninstall(Need(a, "id")), danger: true, elevate: true);
+        Add("app.uninstall", "app", A, (c, a) => W ? WApps.Uninstall(Need(a, "id"), a.Bool("quiet")) : LApps.Uninstall(Need(a, "id")), danger: true, elevate: W);
         Add("hw.devices", "hardware", V, (c, a) => (W ? WHw.Devices(true) : LSys.Devices()).Select(x => { x.Remove("hwid"); return x; }).ToList());
         // ── 전원 ──
         Add("power.do", "power", O, (c, a) => c.H.Power.Do(Need(a, "act"), Math.Clamp(a.Int("secs", 30), 0, 86400), a.Bool("force"), c.Who), danger: true); Add("power.cancel", "power", O, (c, a) => c.H.Power.Cancel()); Add("power.state", "power", V, (c, a) => c.H.Power.State());

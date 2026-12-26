@@ -12,13 +12,15 @@ public sealed class PowerLog(Host h) : IDisposable
     public long Boot { get; private set; } = TickBoot(); public string Source = "beat"; long _start = U.Now;
     /// <summary>꺼지는 중이면 무엇인지: shutdown · restart · off(둘 중 모름) · sleep · app(RackUp 만 끝남)</summary>
     public string Going { get; private set; } public int Seq { get; private set; } = 1; TaskCompletionSource _tick = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    static long TickBoot() => U.Now - Environment.TickCount64 / 1000;
+    static long TickBoot() => App.Win ? U.Now - Environment.TickCount64 / 1000 : Lin.LPower.Boot(); static int Every => !App.Win && Lin.LPower.OnBattery ? 120000 : 30000;
+    /// <summary>리눅스: 절전 · 끄기 알림(systemd-logind)을 듣는 것. 창과 한 파일인 리눅스 앱이 넣어 줌</summary>
+    public static Func<PowerLog, IDisposable> Watcher; IDisposable _w;
 
     public void Start()
     {
         _self = this; try { if (File.Exists(P)) { var o = Json.ParseObj(File.ReadAllText(P)); _e = o.List("entries")?.OfType<Obj>().ToList() ?? new(); _spans = o.List("spans")?.OfType<Obj>().ToList() ?? new(); } } catch (Exception ex) { Log.Write("power log: " + ex.Message); }
         try { if (File.Exists(PBeat) && Json.TryObj(File.ReadAllText(PBeat)) is { } b && b.Long("t") > 0) { _spans.Add(b); if (_spans.Count > 200) _spans.RemoveRange(0, 50); } } catch { }
-        var last = Demo.On ? null : _spans.LastOrDefault(); Beat(null); _beat = new Timer(_ => Beat(null), null, 30000, 30000); if (App.Win && !Demo.On) Watch();
+        var last = Demo.On ? null : _spans.LastOrDefault(); Beat(null); _beat = new Timer(_ => { Beat(null); int e = Every; try { _beat?.Change(e, e); } catch (ObjectDisposedException) { } }, null, 30000, 30000); if (App.Win && !Demo.On) Watch(); else if (!Demo.On) _w = Watcher?.Invoke(this);
         _ = Task.Run(() => { Refresh(); Tell(last); });
     }
     void Beat(string end) { if (Demo.On) return; try { App.WriteAtomic(PBeat, new Obj("from", _start, "t", U.Now, "boot", Boot, "end", end).ToString()); } catch { } }
@@ -26,7 +28,7 @@ public sealed class PowerLog(Host h) : IDisposable
     public void Refresh()
     {
         if (Demo.On) { lock (_lk) { _e = DemoEntries(); Boot = Demo.Boot; Source = "log"; } return; }
-        List<Obj> ev = null; try { ev = Environment.GetEnvironmentVariable("RACKUP_TEST_EVENTS") is { Length: > 0 } f ? (Json.Parse(File.ReadAllText(f)) as List<object>)?.OfType<Obj>().ToList() : App.Win ? Win.WPowerEvents.Read(90) : null; } catch (Exception ex) { Log.Write("power log: " + ex.Message); }
+        List<Obj> ev = null; try { ev = Environment.GetEnvironmentVariable("RACKUP_TEST_EVENTS") is { Length: > 0 } f ? (Json.Parse(File.ReadAllText(f)) as List<object>)?.OfType<Obj>().ToList() : App.Win ? Win.WPowerEvents.Read(90) : Lin.LPower.Read(90); } catch (Exception ex) { Log.Write("power log: " + ex.Message); }
         lock (_lk)
         {
             var now = new Obj("from", _start, "t", U.Now, "boot", TickBoot()); var n = Build(ev ?? new(), _spans.Append(now).ToList()); long first = ev?.Count > 0 ? ev.Min(x => x.Long("t")) : long.MaxValue; if (ev is { Count: > 0 }) { _e = _e.Where(x => x.Long("t") < first).Concat(n).ToList(); Source = "log"; } else _e = n;
@@ -41,15 +43,15 @@ public sealed class PowerLog(Host h) : IDisposable
     /// <summary>PC 가 꺼지거나 앱이 끝나는 중. 접속한 기기들이 받을 시간을 조금 줌</summary>
     public void Ending(string act, int wait = 400)
     {
-        if (Going is not (null or "sleep")) return; if (act == "pc") { act = "off"; try { var t = Win.WPowerEvents.Read(0).LastOrDefault(x => x.Int("id") == 1074); if (t != null && U.Now - t.Long("t") < 300) act = ActOf(t.Sub("data")) ?? "off"; } catch { } }
+        if (Going is not (null or "sleep")) return; if (act == "app" && !App.Win && !Demo.On) act = Lin.LPower.Stopping() ?? "app"; if (act == "pc" && !App.Win) act = Demo.On ? "off" : Lin.LPower.Stopping() ?? "off"; if (act == "pc") { act = "off"; try { var t = Win.WPowerEvents.Read(0).LastOrDefault(x => x.Int("id") == 1074); if (t != null && U.Now - t.Long("t") < 300) act = ActOf(t.Sub("data")) ?? "off"; } catch { } }
         Going = act; Beat(act); Log.Write("going: " + act); Poke(); h.Fire("going", new Obj("act", act, "t", U.Now)); Task a = act is "shutdown" or "restart" or "off" ? h.Alerts?.PcOff(act) : null; Thread.Sleep(wait); try { a?.Wait(2500); } catch { }
     }
-    void Awake() { if (Going == null) return; Going = null; Poke(); h.Fire("going", new Obj("act", null)); _ = Task.Run(async () => { await Task.Delay(6000); Refresh(); h.Fire("host", new Obj("changed", true)); }); }
+    public void Awake() { if (Going == null) return; Going = null; Poke(); h.Fire("going", new Obj("act", null)); _ = Task.Run(async () => { await Task.Delay(6000); Refresh(); h.Fire("host", new Obj("changed", true)); }); }
     [DllImport("powrprof.dll")] static extern uint PowerRegisterSuspendResumeNotification(int flags, IntPtr recipient, out IntPtr handle); [DllImport("powrprof.dll")] static extern uint PowerUnregisterSuspendResumeNotification(IntPtr h);
     static IntPtr _sub;
     [UnmanagedCallersOnly] static uint OnPower(IntPtr c, uint type, IntPtr s) { try { if (type == 4) _self?.Ending("sleep", 300); else if (type is 7 or 0x12) _self?.Awake(); } catch { } return 0; }
     unsafe void Watch() { try { if (_sub == 0) { _sub = Marshal.AllocHGlobal(16); Marshal.WriteIntPtr(_sub, (IntPtr)(delegate* unmanaged<IntPtr, uint, IntPtr, uint>)&OnPower); Marshal.WriteIntPtr(_sub, 8, 0); } PowerRegisterSuspendResumeNotification(2, _sub, out _reg); } catch (Exception ex) { Log.Write("power watch: " + ex.Message); } }
-    public void Dispose() { _beat?.Dispose(); if (_reg != 0) { PowerUnregisterSuspendResumeNotification(_reg); _reg = 0; } if (Going is null or "sleep") Beat("app"); if (_self == this) _self = null; }
+    public void Dispose() { _beat?.Dispose(); _w?.Dispose(); if (_reg != 0) { PowerUnregisterSuspendResumeNotification(_reg); _reg = 0; } if (Going is null or "sleep") Beat("app"); if (_self == this) _self = null; }
 
     /// <summary>켜진 뒤 처음: 지난번에 갑자기 꺼졌으면 알림</summary>
     void Tell(Obj last)
@@ -75,7 +77,7 @@ public sealed class PowerLog(Host h) : IDisposable
         {
             if (on == null) return; long t = on.Long("t"); bool resumeOnly = on.Int("type", -1) == 2; if (resumeOnly && !lost) { Wake(t, "", null); on = null; return; }
             if (stop != null || req != null && !lost) { long ot = stop?.Long("t") ?? req.Long("t"); var d = req?.Sub("data"); var act = req != null ? ActOf(d) : null; act ??= t - ot < 180 ? "restart" : "off"; r.Add(new Obj("t", ot, "kind", "off", "act", act, "by", req == null ? "" : WhoBy(d.Str("param1")), "why", Why(d), "who", Who(d?.Str("param7")))); }
-            else if (lost) { long a = Alive(t), lt = t6008 > 0 && t6008 < t ? t6008 : a; if (a > lt) lt = a; var pd = p41?.Sub("data"); long bug = code != 0 ? code : Num(pd?.Str("BugcheckCode")); bool button = Num(pd?.Str("PowerButtonTimestamp")) > 0; r.Add(new Obj("t", lt > 0 ? lt : t, "kind", "lost", "approx", true, "known", lt > 0, "why", bug != 0 ? "crash" : button ? "button" : "power", "code", bug != 0 ? "0x" + bug.ToString("X") : "")); }
+            else if (lost) { long a = Alive(t), lt = t6008 > 0 && t6008 < t ? t6008 : a; if (a > lt) lt = a; var pd = p41?.Sub("data"); long bug = code != 0 ? code : Num(pd?.Str("BugcheckCode")); bool button = Num(pd?.Str("PowerButtonTimestamp")) > 0; r.Add(new Obj("t", lt > 0 ? lt : t, "kind", "lost", "approx", true, "known", lt > 0, "why", bug != 0 ? "crash" : button ? "button" : pd?.Bool("unknown") == true ? "unknown" : "power", "code", bug != 0 ? "0x" + bug.ToString("X") : "")); }
             var prev = r.LastOrDefault(); if (prev != null && prev.Str("kind") is "off" or "lost" && prev.Long("t") > t) prev["t"] = t; r.Add(new Obj("t", t, "kind", "on", "fast", on.Int("type", -1) == 1, "after", prev?.Str("kind") == "lost" ? "lost" : prev?.Str("act") ?? "", "down", prev != null && prev.Str("kind") is "off" or "lost" && prev.Bool("known", true) ? t - prev.Long("t") : null));
             on = req = stop = p41 = null; lost = false; t6008 = code = 0;
         }

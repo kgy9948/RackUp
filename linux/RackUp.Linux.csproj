@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 리눅스 판 (x64 · arm64). 호스트 · 웹 페이지 · 명령줄은 ../core/src 와 같은 파일, 창과 패키지는 여기. 만들기: bash NowKit/Linux/build.sh RackUp -->
+  <PropertyGroup><NowApp>RackUp</NowApp><NowCmd>rackup</NowCmd><NowWin>../RackUp.csproj</NowWin><NowNotices>THIRD-PARTY.txt</NowNotices><RootNamespace>RackUpApp</RootNamespace></PropertyGroup>
+  <Import Project="Kit/NowKit.props" />
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+    <EnableRequestDelegateGenerator>false</EnableRequestDelegateGenerator>
+    <NoWarn>$(NoWarn);CA1416;SYSLIB0014;CS8632;IL2026;IL3050;CS9113;CS0414;CA2014</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Using Include="System.Net.Http" /><Using Include="System.Threading" /><Using Include="System.Threading.Tasks" /><Using Include="System" /><Using Include="System.IO" /><Using Include="System.Linq" /><Using Include="System.Collections.Generic" />
+    <Using Include="Microsoft.AspNetCore.Builder" /><Using Include="Microsoft.AspNetCore.Http" /><Using Include="Microsoft.Extensions.Logging" /><Using Include="Microsoft.Extensions.DependencyInjection" /><Using Include="Microsoft.Extensions.Configuration" /><Using Include="Microsoft.AspNetCore.Routing" /><Using Include="System.Net.Http.Json" />
+    <Compile Include="../src/BootScene.cs" LinkBase="Shared" />
+    <Compile Include="../core/src/**/*.cs" Exclude="../core/src/Main.cs" LinkBase="Core" />
+    <EmbeddedResource Include="../core/web/**" LogicalName="web/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../core/now/**" LogicalName="now/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../CHANGELOG.md" LogicalName="CHANGELOG.md" />
+  </ItemGroup>
+</Project>

@@ -5,10 +5,15 @@
 - '고장 예보'(실험실)가 오전에는 모은 날을 하루 적게 세던 것을 고쳤습니다. 지난 시간이 아니라 날짜로 셉니다
 - Android: 테마나 글자 크기를 바꾸면 파일 화면이 폴더 목록 맨 앞으로 돌아가던 것을 고쳤습니다
 
+- **리눅스 판 (첫 판)**: 한눈에 · 오늘과 바로 고침 · 켜짐과 꺼짐 기록 · 서비스 · 다른 기기, 그리고 같은 웹 페이지 · 명령줄 · 폰 앱. AppImage · deb · rpm · pkg · tar.gz (x64 · arm64). 네트워크를 받는 쪽은 root 로 돌지 않고, 관리자 일은 polkit 확인을 거친 도우미가 정해진 것만 합니다
+- 리눅스 판에 없는 것: Now 앱 다루기, 장면 · 규칙 · 약속, 앱마다 묶어 다루기와 상한, 메모리 자동 정리와 비우기, 블루 스크린 코드, 창 안의 웹 페이지(브라우저로 엽니다). 방화벽 · 업데이트 · 꾸러미는 보여 주기만 합니다
+
 ---
 - **Android 0.10.3**: A notice about Google's Android developer verification appears when the app opens. Close it once, until the next update or for good; Settings can bring it back
 - 'Early signs' (Labs) counted one day too few before noon. It counts dates now, not elapsed hours
 - Android: after a change of theme or letter size, the Files page stays in the folder you had open
+- **Linux version (first)**: overview, today and fixes, on/off history, services, other devices, and the same web page, command line and phone app. AppImage, deb, rpm, pkg and tar.gz (x64, arm64). The network side never runs as root; administrator tasks go through a polkit prompt to a helper with a fixed list
+- Not on Linux: control of the Now apps, scenes, rules and promises, program groups with limits, memory clean-up, crash codes, the web page inside the window (it opens in the browser). The firewall, updates and packages are only shown
 
 ## 0.10.2 (2026-12-25) — 잃지 않기 · Nothing lost
 **설정과 접속**

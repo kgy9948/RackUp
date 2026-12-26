@@ -3,6 +3,8 @@
 RackUp 은 PC 를 멀리서 관리하는 프로그램이라, 뚫리면 PC 를 통째로 내주는 것과 같습니다. 이 문서는 공격하는 쪽에서 본 길과 막는 방법, 그리고 **막지 못하는 것**을 적습니다.
 *English summary at the end.*
 
+> **리눅스 판에서 다른 점** · 네트워크를 받는 호스트는 언제나 보통 사용자로 돌고 root 로는 켜지지 않습니다(시스템 서비스로 설치하는 길이 없음). · 관리 권한 도우미는 `pkexec`(polkit)로만 켜지고, RackUp 파일과 그 위 폴더를 모두 root 만 바꿀 수 있을 때(꾸러미 설치)만 허용합니다. 도우미는 부른 쪽의 사용자 · 프로세스 · 실행 파일을 커널이 알려 주는 값(`SO_PEERCRED`)으로 확인하고, 같은 고정 목록만 받습니다. · 이 PC 안의 통로는 `$XDG_RUNTIME_DIR`(나만 들어가는 폴더)의 소켓이고 양쪽이 상대를 확인합니다. · 방화벽 · 업데이트 · 꾸러미는 바꾸지 않습니다. · 비밀(인증서 열쇠 등)은 나만 읽는 파일의 열쇠로 잠급니다. Windows 의 DPAPI 와 달리 **같은 사용자로 도는 나쁜 프로그램은 막지 못합니다.**
+
 ## 처음 상태
 - 원격 접속 · 인터넷 문 · UPnP · 연결 코드 · 터미널 · Windows 서비스 · 방화벽 규칙은 모두 **꺼져 있거나 없습니다**. 웹 서버는 `127.0.0.1` 에서만 듣습니다 (시험: `netstat` 으로 확인).
 - 이 가운데 무엇이든 **PC 앞에서만** 켤 수 있습니다. 원격 관리자도 못 켭니다.
@@ -78,3 +80,5 @@ Everything reachable from outside is off until the user turns it on at the PC it
 **Kept safe (0.10.2):** RackUp's own settings and program folders are never opened by the file page, even if a whole drive is allowed. A remote admin cannot change the password or one-time code of an account that has more permissions. If the one-time code key cannot be read, the account is refused instead of being let in with the password alone. Files that cannot go to the recycle bin are kept until you confirm deleting them for good.
 
 **Not covered:** allowing changes on a whole drive or the Windows folder (a file put into the startup folder runs at the next sign-in), malware already running as the same user (it can drive the command line, and borrow admin rights while they are on), everyone on a network where open access is enabled, reverse proxies or tunnels that make outside traffic look local, a lost device that may run commands, rules left behind by a device you removed, and deletion of the whole audit log by someone who controls the PC.
+
+**Linux.** The host that answers the network always runs as a normal user and refuses to start as root; there is no system-service install. The admin helper starts only through `pkexec` (polkit), only when RackUp and every folder above it can be changed by root alone (package install), verifies the caller's user, process and executable with `SO_PEERCRED`, and accepts the same fixed list. The local channel is a socket in `$XDG_RUNTIME_DIR` checked on both sides. The firewall, updates and packages are never changed. Secrets are locked with a key in a file only you can read; unlike DPAPI on Windows this does not stop a malicious program running as the same user.

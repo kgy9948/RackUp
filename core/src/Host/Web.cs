@@ -2,6 +2,7 @@
 //   보통 문 Port      : 이 PC · 같은 네트워크 · VPN. 인터넷에서 온 연결은 TLS 전에 끊음
 //   인터넷 문 WanPort : UPnP · 포트 포워딩용. 여기로 온 것은 주소가 무엇이든 '인터넷'으로 다룸
 //   P2P 문            : 이 PC 안에서만 열리는 임의 포트. 연결 코드 터널이 여기로 이어짐
+using Microsoft.AspNetCore.Hosting;
 using System.Net;
 using System.Net.Security;
 using System.Net.WebSockets;

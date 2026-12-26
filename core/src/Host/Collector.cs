@@ -21,7 +21,9 @@ public sealed class Collector : IDisposable
     }
     /// <summary>다음 Procs() 는 새로 읽게 (방금 켜거나 끈 뒤)</summary>
     public void Stale() { lock (_lk) _procs = null; }
-    public void Wake() => _wake.Set();
+    public void Wake() => _wake.Set(); long _look;
+    /// <summary>이 PC 의 창이 보고 있음: 몇 초 동안 자주</summary>
+    public void Looking() { bool was = Environment.TickCount64 < _look; _look = Environment.TickCount64 + 6000; if (!was) _wake.Set(); }
     public void Start()
     {
         _t = new Thread(() =>
@@ -36,7 +38,7 @@ public sealed class Collector : IDisposable
                     if (ProcViewers > 0 && n % 2 == 0) ProcsTick?.Invoke(Procs()); _h.Alerts?.Tick(s); _h.Rules?.Look(s); _h.Care?.Look(s); n++;
                 }
                 catch (Exception ex) { if (n++ % 60 == 0) Log.Write("collect: " + ex.Message); }
-                int wait = Viewers > 0 || ProcViewers > 0 ? 1000 : 15000; _wake.WaitOne(Math.Max(50, wait - (int)(Environment.TickCount64 - t0)));
+                int wait = Viewers > 0 || ProcViewers > 0 || Environment.TickCount64 < _look ? 1000 : !App.Win && Lin.LPower.OnBattery ? 60000 : 15000; _wake.WaitOne(Math.Max(50, wait - (int)(Environment.TickCount64 - t0)));
             }
         }) { IsBackground = true, Name = "collect", Priority = ThreadPriority.BelowNormal }; _t.Start();
     }

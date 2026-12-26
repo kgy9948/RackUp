@@ -3,7 +3,7 @@
 **내 PC 를 서버처럼 돌보는 관리 프로그램. 앱 · 웹 페이지 · 명령줄로 같은 것을 봅니다.**
 **Looks after your PC like a server, from an app, a web page or the command line.**
 
-> **[웹사이트 · Website](https://kgy9948.github.io/RackUp/)** · [다운로드 · Download](../../releases/latest) · Windows 10 · 11 (x64)
+> **[웹사이트 · Website](https://kgy9948.github.io/RackUp/)** · [다운로드 · Download](../../releases/latest) · Windows 10 · 11 (x64) · [Linux (x64 · arm64)](linux/README.md)
 
 ## 할 수 있는 일
 - **한눈에**: CPU(코어별) · 메모리 · 그래픽 · 디스크 · 네트워크 · 온도, 1년까지의 그래프, 바쁜 프로그램. 조각을 옮기고 숨길 수 있음

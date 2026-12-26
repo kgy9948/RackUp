@@ -12,7 +12,7 @@ public static class Modules
         new("process", "프로세스", "Processes", "실행 중인 프로그램 보기 · 끝내기 · 우선순위", "See, end and prioritise running programs"),
         new("service", "서비스", "Services", "서비스 시작 · 중지 · 시작 유형", "Start, stop and configure services"),
         new("task", "예약 작업", "Scheduled tasks", "정해진 때에 실행되는 작업", "Things that run on a schedule"),
-        new("startup", "시작 프로그램", "Startup apps", "로그인할 때 켜지는 프로그램", "Programs that open at sign-in", Lin: false),
+        new("startup", "시작 프로그램", "Startup apps", "로그인할 때 켜지는 프로그램", "Programs that open at sign-in"),
         new("storage", "저장소", "Storage", "드라이브 · 디스크 건강 · 폴더별 사용량", "Drives, disk health and folder sizes"),
         new("clean", "정리", "Clean-up", "찌꺼기 · 큰 파일 · 같은 파일", "Junk, large and duplicate files"),
         new("memory", "메모리", "Memory", "메모리 상태와 비우기", "Memory state and trimming"),

@@ -56,18 +56,18 @@ public static class PipeNet
 {
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetNamedPipeClientProcessId(IntPtr h, out int pid);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetNamedPipeServerProcessId(IntPtr h, out int pid);
-    public static int ClientPid(NamedPipeServerStream p) { if (!App.Win) return 0; return GetNamedPipeClientProcessId(p.SafePipeHandle.DangerousGetHandle(), out var i) ? i : 0; }
-    public static int ServerPid(NamedPipeClientStream p) { if (!App.Win) return 0; return GetNamedPipeServerProcessId(p.SafePipeHandle.DangerousGetHandle(), out var i) ? i : 0; }
+    public static int ClientPid(NamedPipeServerStream p) { if (!App.Win) return Lin.Peer.Of(p.SafePipeHandle.DangerousGetHandle()).pid; return GetNamedPipeClientProcessId(p.SafePipeHandle.DangerousGetHandle(), out var i) ? i : 0; }
+    public static int ServerPid(NamedPipeClientStream p) { if (!App.Win) return Lin.Peer.Of(p.SafePipeHandle.DangerousGetHandle()).pid; return GetNamedPipeServerProcessId(p.SafePipeHandle.DangerousGetHandle(), out var i) ? i : 0; }
     /// <summary>같은 폴더의 RackUp.exe (창). 명령줄 · 호스트는 rackup-core.exe</summary>
     public static string AppExe { get { var e = Path.Combine(Path.GetDirectoryName(App.Exe) ?? ".", "RackUp.exe"); return App.Win && !string.Equals(e, App.Exe, StringComparison.OrdinalIgnoreCase) && File.Exists(e) ? e : null; } }
     /// <summary>파이프에 붙은 것이 우리 프로그램인가 (같은 사용자의 아무 프로그램이나 관리 통로를 쓰지 못하게). 서비스는 실행 파일이 따로 있으므로 이름 · 버전 정보로는 믿지 않고 권한으로만 가름</summary>
-    public static bool Ours(int pid) => SameExe(pid) || AppExe is { } e && SameExe(pid, e);
+    public static bool Ours(int pid) => !App.Win ? Lin.Peer.Ours(pid) : SameExe(pid) || AppExe is { } e && SameExe(pid, e);
     public static bool SameExe(int pid, string exe = null) => pid > 0 && Win.N.ImagePath(pid) is { } q && (string.Equals(q, exe ?? App.Exe, StringComparison.OrdinalIgnoreCase) || exe == null && string.Equals(q, Win.N.ImagePath(Environment.ProcessId), StringComparison.OrdinalIgnoreCase));
     /// <summary>서비스 이름의 SID (NT SERVICE\이름): 이름의 SHA-1 로 정해짐</summary>
     public static SecurityIdentifier ServiceSid(string name) { var h = System.Security.Cryptography.SHA1.HashData(Encoding.Unicode.GetBytes(name.ToUpperInvariant())); return new SecurityIdentifier("S-1-5-80-" + string.Join("-", Enumerable.Range(0, 5).Select(i => BitConverter.ToUInt32(h, i * 4)))); }
     public static string UserSid => WindowsIdentity.GetCurrent().User?.Value ?? "";
     /// <summary>호스트 파이프 이름: 데이터 폴더마다 하나 (포터블 · 시험이 겹치지 않게)</summary>
-    public static string Name(bool service) => service ? "RackUp.service" : "RackUp." + U.Sha(App.DataDir.ToLowerInvariant())[..16];
+    public static string Name(bool service) => service ? "RackUp.service" : !App.Win ? Path.Combine(Lin.Peer.Dir, "rackup-" + U.Sha(App.DataDir)[..16] + ".sock") : "RackUp." + U.Sha(App.DataDir.ToLowerInvariant())[..16];
     public static NamedPipeServerStream Listen(string name, bool first, params (SecurityIdentifier sid, PipeAccessRights r)[] who)
     {
         if (!App.Win) return new NamedPipeServerStream(name, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
@@ -105,7 +105,7 @@ public sealed class LocalPipe(Host h)
     });
     void Serve(NamedPipeServerStream p)
     {
-        int pid = PipeNet.ClientPid(p); bool? elev = null; if (App.Win && !App.AsService && !PipeNet.Ours(pid)) { Log.Write("pipe: refused " + U.Clean(Path.GetFileName(Win.N.ImagePath(pid) ?? "?"), 60)); p.Dispose(); return; }
+        int pid = PipeNet.ClientPid(p); bool? elev = null; if (!App.AsService && !PipeNet.Ours(pid)) { Log.Write("pipe: refused " + U.Clean(Path.GetFileName((App.Win ? Win.N.ImagePath(pid) : Lin.Peer.Exe(pid)) ?? "?"), 60)); p.Dispose(); return; }
         // 붙은 쪽이 관리자 권한인지: 첫 줄을 읽은 뒤에야 물어볼 수 있음 (Windows 규칙)
         bool Elevated() { if (elev is { } v) return v; if (!App.Win || !App.AsService) return (elev = false).Value; bool r = false; try { p.RunAsClient(() => { using var id = WindowsIdentity.GetCurrent(); r = new WindowsPrincipal(id).IsInRole(WindowsBuiltInRole.Administrator); }); } catch (Exception ex) { Log.Write("pipe who: " + ex.Message); } elev = r; return r; }
         // 서비스일 때: 권한 상승이 안 된 앱은 보기만. 관리자 확인을 한 번 받으면 풀림 (사용자 권한의 나쁜 프로그램이 조용히 SYSTEM 일을 시키지 못하게)
@@ -133,8 +133,8 @@ public sealed class LocalPipe(Host h)
     {
         foreach (var svc in App.Win && !App.Demo && Environment.GetEnvironmentVariable("RACKUP_DATA") == null ? new[] { false, true } : new[] { false })
         {
-            var name = PipeNet.Name(svc); if (App.Win && !File.Exists(@"\\.\pipe\" + name)) continue; var p = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Impersonation);
-            try { p.Connect(ms); if (svc && PipeNet.ServerPid(p) != Win.WService.Pid(Win.WService.HostName) || !svc && App.Win && !PipeNet.SameExe(PipeNet.ServerPid(p))) { p.Dispose(); continue; } var l = new Line(p); _ = l.Loop(); return l; } catch { p.Dispose(); }
+            var name = PipeNet.Name(svc); if (App.Win && !File.Exists(@"\\.\pipe\" + name)) continue; var p = new NamedPipeClientStream(".", name, PipeDirection.InOut, PipeOptions.Asynchronous | (App.Win ? 0 : PipeOptions.CurrentUserOnly), TokenImpersonationLevel.Impersonation); if (!App.Win && !File.Exists(name)) { p.Dispose(); continue; }
+            try { p.Connect(ms); if (svc && PipeNet.ServerPid(p) != Win.WService.Pid(Win.WService.HostName) || !svc && !(App.Win ? PipeNet.SameExe(PipeNet.ServerPid(p)) : PipeNet.Ours(PipeNet.ServerPid(p)))) { p.Dispose(); continue; } var l = new Line(p); _ = l.Loop(); return l; } catch { p.Dispose(); }
         }
         return null;
     }
@@ -153,7 +153,7 @@ public sealed class Helper(Host h)
     /// <summary>UAC 창을 띄워 도우미 켜기 (PC 앞의 사용자가 허용해야 함)</summary>
     public object Launch()
     {
-        if (Ready) return new Obj("ok", true); if (App.Demo) return new Obj("ok", true); if (!App.Win) throw new Fail("unsupported", L.S("Linux 에서는 'sudo rackup service on' 으로 시스템 서비스로 켜세요.", "On Linux run it as a system service: sudo rackup service on")); if (App.AsService) throw new Fail("unsupported", "service");
+        if (Ready) return new Obj("ok", true); if (App.Demo) return new Obj("ok", true); if (!App.Win) return LaunchLinux(); if (App.AsService) throw new Fail("unsupported", "service");
         var name = "RackUp.h." + U.B64(U.Rand(18)); var p = PipeNet.Listen(name, true, PipeNet.Me, PipeNet.Admins); bool ok = false;
         try
         {
@@ -163,6 +163,30 @@ public sealed class Helper(Host h)
             Attach(new Line(p), pid); ok = true; return new Obj("ok", true);
         }
         finally { if (!ok) p.Dispose(); }
+    }
+    readonly object _ask = new();
+    /// <summary>리눅스: pkexec 가 데스크톱의 관리자 확인 창을 띄움. 창에는 실행할 파일이 그대로 나오고, 정해진 일 목록만 받는 도우미가 켜짐</summary>
+    object LaunchLinux()
+    {
+        if (Win.N.IsAdmin) throw new Fail("unsupported", "root"); var pk = Lin.S.Which("pkexec"); if (pk == null) throw new Fail("unsupported", L.S("관리자 확인 창(polkit 의 pkexec)이 이 시스템에 없습니다. 관리자 일은 터미널에서 'sudo rackup …' 으로 하세요.", "This system has no administrator prompt (pkexec from polkit). Use 'sudo rackup …' in a terminal for administrator tasks."));
+        if (!Lin.Peer.RootOnly(App.Exe)) throw new Fail("unsupported", L.S("꾸러미(deb · rpm · pkg)로 설치한 RackUp 만 관리 권한을 켤 수 있습니다. 지금 것은 다른 프로그램이 바꿔 놓을 수 있는 곳에 있어서, 관리자로 실행하지 않습니다.", "Admin rights are only available when RackUp was installed from a package (deb, rpm, pkg). This copy is in a place other programs can change, so it is not run as administrator."));
+        if (!Monitor.TryEnter(_ask)) throw new Fail("busy", L.S("이미 확인 창이 떠 있습니다.", "The prompt is already open."));
+        var path = Path.Combine(Lin.Peer.Dir, "rackup-h-" + U.Hex(U.Rand(12))); using var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, 0);
+        try
+        {
+            s.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(path)); File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite); s.Listen(1); var si = new ProcessStartInfo(pk) { UseShellExecute = false, RedirectStandardError = true, RedirectStandardInput = true }; foreach (var a in new[] { "--disable-internal-agent", App.Exe, "helper", "--pipe", path, "--parent", Environment.ProcessId.ToString() }) si.ArgumentList.Add(a);
+            using var p = Process.Start(si); p.StandardInput.Close(); _ = p.StandardError.ReadToEndAsync(); var t = s.AcceptAsync(); for (int i = 0; i < 1800 && !t.IsCompleted && !p.HasExited; i++) Thread.Sleep(100);
+            if (!t.IsCompleted) { if (p.HasExited && p.ExitCode == 126) throw new Fail("denied", L.S("관리자 확인을 취소했습니다.", "The administrator prompt was cancelled.")); throw new Fail("denied", L.S("관리자 확인을 받지 못했습니다. 이 데스크톱에 확인 창을 띄우는 것(polkit 에이전트)이 없거나, 이 사용자가 관리자가 아닙니다. 터미널에서 'sudo rackup …' 으로 하세요.", "No administrator approval. This desktop may have no prompt (polkit agent), or this user is not an administrator. Use 'sudo rackup …' in a terminal.")); }
+            var c = t.Result; var (pid, uid) = Lin.Peer.Of(c.Handle); if (uid != 0) { c.Dispose(); throw new Fail("denied", "helper"); } Attach(new Line(new System.Net.Sockets.NetworkStream(c, true)), pid); return new Obj("ok", true);
+        }
+        finally { Monitor.Exit(_ask); try { File.Delete(path); } catch { } }
+    }
+    /// <summary>root 쪽: 부른 것이 정말 나를 켠 그 사용자의 같은 RackUp 인지 확인한 뒤에만 일을 받음</summary>
+    static int RunLinux(string path, int parent)
+    {
+        InHelper = true; Log.Sink = _ => { }; if (!Win.N.IsAdmin || !int.TryParse(Environment.GetEnvironmentVariable("PKEXEC_UID"), out var user) || !System.Text.RegularExpressions.Regex.IsMatch(path, @"^/[^\x00-\x1f]{1,90}/rackup-h-[0-9a-f]{24}$")) return 2;
+        using var s = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.Unix, System.Net.Sockets.SocketType.Stream, 0); s.Connect(new System.Net.Sockets.UnixDomainSocketEndPoint(path)); var (pid, uid) = Lin.Peer.Of(s.Handle); if (uid != user || pid != parent || Lin.Peer.Exe(pid) != Lin.Peer.Exe(Environment.ProcessId)) return 3;
+        _hostPid = parent; var l = new Line(new System.Net.Sockets.NetworkStream(s, true)) { OnCall = Serve }; Log.Sink = t => l.Event("log", new Obj("t", t)); try { l.Loop().Wait(); } catch { } return 0;      // 부른 쪽이 끝나면 통로가 닫히고 여기서 끝남
     }
     void Attach(Line l, int pid) { _l = l; _pid = _helperPid = pid; l.Closed += () => { if (_l == l) { _l = null; _helperPid = 0; Changed?.Invoke(); } }; _ = l.Loop(); Log.Write("helper on"); _used = Environment.TickCount64; if (!App.AsService) { _idle ??= new Timer(_ => { if (Ready && Environment.TickCount64 - _used > 30 * 60000) { Log.Write("helper off (idle)"); Stop(); } }, null, 60000, 60000); } l.OnEvent = (ev, d) => { if (ev == "log") Log.Write("helper: " + U.Clean(d.Str("t"), 400)); }; Changed?.Invoke(); }
     Timer _idle; long _used;
@@ -186,7 +210,7 @@ public sealed class Helper(Host h)
     }
     public static int RunUser(string pipe, int parent)
     {
-        if (!Win.N.IsAdmin || !pipe.StartsWith("RackUp.h.")) return 2; using var p = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
+        if (!App.Win) return RunLinux(pipe, parent); if (!Win.N.IsAdmin || !pipe.StartsWith("RackUp.h.")) return 2; using var p = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous, TokenImpersonationLevel.Identification);
         p.Connect(10000); int sp = PipeNet.ServerPid(p); if (sp != parent || !PipeNet.SameExe(sp)) { Log.Write("helper: wrong caller"); return 3; } _hostPid = parent;
         var l = new Line(p) { OnCall = Serve };
         // 관리자 권한으로는 사용자 폴더에 파일을 쓰지 않음 (바로가기를 심어 다른 파일을 덮게 하는 것 막기). 기록은 파이프로 호스트에

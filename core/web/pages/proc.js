@@ -1,9 +1,9 @@
 // 프로세스: 목록 · 나무 · 자세히 · 끝내기
 import { programs, always, usage } from './prog.js';
 import { t, h, fill, icon, btn, op, busy, tabs, table, search, bar2, sheet, kv, tag, live, me, size, num, fail, input, spin, problem, row } from '../ui.js';
-import { select, toggle, danger, dialog, field, can, when, dur, rate, copy, toast, seg, LS } from '../core.js';
+import { select, toggle, danger, dialog, field, can, when, dur, rate, copy, toast, seg, LS, state } from '../core.js';
 const PRI = [['realtime', t('실시간', 'Realtime')], ['high', t('높음', 'High')], ['above', t('조금 높음', 'Above normal')], ['normal', t('보통', 'Normal')], ['below', t('조금 낮음', 'Below normal')], ['idle', t('낮음', 'Low')]];
-export default function (pg, sub) { pg.frame(t('프로세스', 'Processes'), { wide: true }); tabs(pg, 'process', [['apps', t('프로그램', 'Programs')], ['all', t('프로세스', 'Processes')], ['always', t('늘 · 지켜보기', 'Always')], ...(can('operate') ? [['usage', t('쓴 양', 'Use')]] : [])], sub, (k, p) => ({ apps: programs, all, always, usage })[k](p)); }
+export default function (pg, sub) { pg.frame(t('프로세스', 'Processes'), { wide: true }); tabs(pg, 'process', state.hello?.win === false ? [['all', t('프로세스', 'Processes')]] : [['apps', t('프로그램', 'Programs')], ['all', t('프로세스', 'Processes')], ['always', t('늘 · 지켜보기', 'Always')], ...(can('operate') ? [['usage', t('쓴 양', 'Use')]] : [])], sub, (k, p) => ({ apps: programs, all, always, usage })[k](p)); }
 function all(pg) {
   let mode = LS.get('proc', 'list'); const depth = new Map();
   const tbl = table([

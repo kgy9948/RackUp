@@ -1,0 +1,149 @@
+# RackUp 리눅스 영어 표 (한국어<탭>영어)
+한눈에	Overview
+오늘과 바로 고침	Today and fixes
+켜짐과 꺼짐	On and off
+서비스	Services
+다른 기기	Other devices
+RackUp 열기	Open RackUp
+웹 페이지 열기	Open the web page
+끝내기	Quit
+새 기기가 연결하려고 합니다	A new device wants to connect
+확인 번호 {0}	Check number {0}
+RackUp 을 켜는 중입니다…	Starting RackUp…
+다시 해 보기	Try again
+관리자 권한이 필요한 일입니다. 관리 권한을 켤까요? 데스크톱의 확인 창이 뜨고, 30분 동안 쓰지 않으면 저절로 꺼집니다.	This needs administrator rights. Turn on admin rights? Your desktop asks you to confirm, and they turn off by themselves after 30 minutes without use.
+관리 권한 켜기	Turn on admin rights
+이 컴퓨터 안에서만 통하는 주소를 브라우저로 엽니다. 인증서를 이 컴퓨터가 직접 만들었기 때문에 처음에는 브라우저가 '안전하지 않음' 이라고 경고합니다. 주소가 127.0.0.1 인지 보고 계속하세요.	This opens an address in the browser that only works on this computer. This computer made its own certificate, so the browser warns "not secure" the first time. Check that the address is 127.0.0.1 and continue.
+브라우저로 열기	Open in browser
+켜진 지 {0}	Up {0}
+모든 기능 (웹 페이지)	All features (web page)
+메모리	Memory
+네트워크 · 디스크	Network · Disk
+온도	Temperatures
+그래픽	Graphics
+배터리	Battery
+저장 공간	Storage
+{0} 남음 / {1}	{0} free of {1}
+바쁜 프로그램	Busy programs
+프로세스 {0}개	{0} processes
+{0} 가운데 {1} 사용	{1} of {0} used
+스왑 {0}	Swap {0}
+디스크 읽기 {0}/s · 쓰기 {1}/s	Disk read {0}/s · write {1}/s
+모름	Unknown
+이 그래픽은 사용률을 보통 사용자에게 알려 주지 않습니다.	This graphics chip does not tell normal users how busy it is.
+전원에 연결됨	Plugged in
+배터리로 쓰는 중	On battery
+확실한 것만 말하고, 적힌 그대로만 하고, 되돌릴 수 있습니다.	Only what is certain, done exactly as written, and it can be undone.
+오늘의 컴퓨터	This computer today
+바로 고침	Quick fixes
+살펴보는 중입니다…	Looking…
+고칠 것이 없습니다.	Nothing needs fixing.
+자세히 (웹 페이지)	Details (web page)
+적힌 대로 하기	Do exactly this
+했습니다.	Done.
+이대로 두기	Leave as it is
+한 일	Done so far
+되돌렸습니다.	Undone.
+시스템 기록과 RackUp 이 남긴 표시로 만들었습니다. 기록에 없는 것은 모른다고 말합니다.	Made from the system log and RackUp's own marks. What is not recorded is called unknown.
+요약	Summary
+켜진 때	On since
+7일 동안 켜져 있던 시간	Time on, 7 days
+30일 동안 켜져 있던 시간	Time on, 30 days
+갑자기 꺼진 횟수 (30일)	Unexpected losses (30 days)
+시스템 기록(journal · wtmp)을 읽지 못해 RackUp 이 켜져 있던 때만으로 만들었습니다.	The system log (journal, wtmp) could not be read, so this only covers the time RackUp was running.
+아직 기록이 없습니다.	No records yet.
+언제	When
+무엇	What
+기록	History
+전원	Power
+30초 뒤에 하고, 그동안 취소할 수 있습니다. 저장하지 않은 문서를 먼저 확인하세요.	Happens after 30 seconds, and you can cancel until then. Check for unsaved documents first.
+{0}: 30초 뒤에 할까요?	{0}: do it in 30 seconds?
+{0}: 30초 뒤에 합니다.	{0}: in 30 seconds.
+취소했습니다.	Cancelled.
+절전	Sleep
+다시 시작	Restart
+끄기	Turn off
+읽는 중입니다…	Reading…
+설명	Description
+상태	State
+켤 때	Start
+찾기	Find
+켜짐	Running
+마침	Finished
+실패	Failed
+켜는 중	Starting
+끄는 중	Stopping
+꺼짐	Stopped
+저절로	Automatic
+직접	Manual
+막음	Blocked
+딸려서	As needed
+맞는 서비스가 없습니다.	No matching service.
+서비스를 먼저 고르세요.	Choose a service first.
+'{0}' 서비스를 켤까요?	Start the service '{0}'?
+'{0}' 서비스를 끌까요? 이 서비스를 쓰는 다른 것도 멈출 수 있습니다.	Stop the service '{0}'? Other things that use it may stop too.
+'{0}' 서비스를 껐다가 다시 켤까요?	Restart the service '{0}'?
+보는 것은 누구나, 시스템 서비스를 켜고 끄는 것은 관리자 확인을 받은 뒤에만 합니다.	Anyone can look. System services are started or stopped only after an administrator confirms.
+켜기	Turn on
+다시 켜기	Restart
+새로 고침	Refresh
+휴대폰의 RackUp 앱이나 다른 컴퓨터의 브라우저로 이 컴퓨터를 봅니다. 켜기 전에는 이 컴퓨터 안에서만 통합니다.	See this computer from the RackUp phone app or a browser on another computer. Until you turn it on, it only works on this computer.
+그 기기에 보이는 번호와 같은지 확인하세요:	Check that the device shows the same number:
+허용하고 PIN 보기	Allow and show PIN
+그 기기에 이 PIN 을 넣으세요: {0}\n{1}분 안에 한 번만 통합니다.	Enter this PIN on the device: {0}\nIt works once, within {1} minutes.
+거절	Refuse
+거절했습니다.	Refused.
+다른 기기의 접속 받기 (집 · 회사 네트워크 안)	Let other devices connect (inside your home or office network)
+같은 네트워크의 기기가 이 컴퓨터의 로그인 화면에 닿을 수 있게 됩니다. 들어오려면 여기서 만든 PIN 이나 암호가 있어야 합니다. 켤까요?	Devices on the same network will be able to reach this computer's sign-in page. To get in they need a PIN made here or a password. Turn on?
+원격 접속	Remote access
+인증서 지문	Certificate fingerprint
+방화벽	Firewall
+이 컴퓨터의 방화벽이 켜져 있습니다. 다른 기기가 닿지 못하면 아래 명령을 터미널에서 직접 실행하세요. RackUp 은 방화벽을 바꾸지 않습니다.	The firewall of this computer is on. If other devices can't reach it, run this command in a terminal yourself. RackUp does not change the firewall.
+명령 복사	Copy command
+복사했습니다.	Copied.
+새 기기 더하기	Add a device
+PIN 은 5분 동안 한 번만 통합니다. 휴대폰 앱에서는 QR 을 찍으면 됩니다.	A PIN works once, for 5 minutes. In the phone app, scan the QR code.
+{0} 까지	until {0}
+PIN 없애기	Drop the PIN
+관리자 (모두 할 수 있음)	Admin (can do everything)
+운영 (보기 · 켜고 끄기)	Operate (view, start and stop)
+보기만	View only
+이 기기가 할 수 있는 일	What this device may do
+PIN 만들기	Make a PIN
+기억한 기기	Remembered devices
+아직 없습니다.	None yet.
+관리자	Admin
+운영	Operate
+보기	View
+마지막 {0}	last seen {0}
+{0} 을(를) 지울까요? 다시 쓰려면 새 PIN 이 있어야 합니다.	Remove {0}? It needs a new PIN to come back.
+지웠습니다.	Removed.
+지금 연결 {0}개	{0} connected now
+모두 끊기	Disconnect all
+지금 연결된 것을 모두 끊을까요? 기억한 기기는 다시 들어올 수 있습니다.	Disconnect everything that is connected now? Remembered devices can come back.
+끊었습니다.	Disconnected.
+인터넷에서 닿게 하기 · 연결 코드 · 암호 계정 · 기기마다의 자세한 권한은 웹 페이지의 설정에 있습니다.	Access from the internet, connection codes, password accounts and detailed permissions per device are in the settings of the web page.
+무엇을 하나	What it does
+RackUp 은 이 컴퓨터의 상태를 읽어 보여 줍니다. 처음에는 이 컴퓨터 안에서만 통하고, 아무것도 바꾸지 않습니다.	RackUp reads and shows the state of this computer. At first it only works on this computer and changes nothing.
+다른 기기에서 보기 · 관리 권한 · 창 없이 늘 켜 두기는 모두 꺼져 있습니다. 필요할 때 '다른 기기' 와 '설정' 에서 켜세요.	Access from other devices, admin rights and running without a window are all off. Turn them on under "Other devices" and "Settings" when you need them.
+상태 그래프와 켜짐 기록은 이 컴퓨터에만 남습니다. 배터리로 쓸 때는 덜 자주 재서 전기를 아낍니다.	Graphs and the on/off history stay on this computer. On battery it measures less often to save power.
+켜 두기	Keep running
+창을 닫아도 알림 영역에서 계속 켜 두기	Keep running in the tray when the window is closed
+이 데스크톱에는 알림 영역이 없습니다. 창을 닫으면 RackUp 도 끝납니다.	This desktop has no tray. Closing the window ends RackUp.
+새 기기가 연결을 요청하면 알리기	Tell me when a new device asks to connect
+컴퓨터 상태 알림 보여 주기	Show alerts about this computer
+창이 없어도 늘 켜 두기 (내 systemd 사용자 서비스)	Keep running without a window (my systemd user service)
+켰습니다. 로그인하면 저절로 켜집니다.	On. It starts by itself when you sign in.
+껐습니다.	Off.
+이 시스템에는 systemd 가 없어 쓸 수 없습니다.	Not available: this system does not run systemd.
+로그인해 있는 동안 돕니다. 로그인하기 전에도 켜 두려면 터미널에서 'loginctl enable-linger' 를 직접 실행하세요.	It runs while you are signed in. To run before sign-in too, run 'loginctl enable-linger' in a terminal yourself.
+root 가 아니라 내 사용자로 돕니다.	It runs as your own user, not as root.
+관리 권한	Admin rights
+시스템 서비스를 켜고 끄기, 남의 프로세스 끝내기, 디스크 건강 읽기처럼 관리자만 할 수 있는 일에 씁니다. 정해진 일 목록만 받는 도우미가 따로 켜지고, 30분 안 쓰면 꺼집니다.	For tasks only an administrator can do, such as starting and stopping system services, ending other users' processes and reading disk health. A separate helper starts that accepts only a fixed list of tasks and turns off after 30 minutes without use.
+켜져 있습니다.	They are on.
+꺼져 있습니다.	They are off.
+관리 권한 끄기	Turn off admin rights
+리눅스 판에 없는 것	Not in the Linux version
+Now 앱 다루기, 장면과 규칙(자동화), 앱마다 묶어 다루기와 상한, 메모리 자동 정리, 방화벽 · 업데이트 · 꾸러미를 바꾸는 일(보여 주기만 함), 블루 스크린 기록. 갑자기 꺼진 까닭은 리눅스가 남기지 않아 언제였는지만 알려 줍니다.	Controlling the Now apps, scenes and rules (automation), handling programs as groups with limits, automatic memory clean-up, changing the firewall, updates or packages (they are only shown), and crash codes. Linux does not record why the power was lost, so only the time is shown.
+RackUp 호스트가 켜지지 않았습니다. (코드 {0})	The RackUp host did not start. (code {0})
+RackUp 호스트에 연결하는 중입니다.	Connecting to the RackUp host.

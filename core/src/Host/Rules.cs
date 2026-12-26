@@ -143,7 +143,7 @@ public sealed partial class Rules(Host h) : IDisposable
     public bool Watches(string app) => Of("rules").Any(r => r.Bool("on") && r.Sub("when").Str("app") == app && r.Sub("when").Str("on") == "app.field"); public bool WatchesField(string app, string f) => Of("rules").Any(r => r.Bool("on") && r.Sub("when").Str("app") == app && r.Sub("when").Str("field") == f);
     /// <summary>있었던 일을 줄에 넣기만 함 (부른 쪽을 붙잡지 않음)</summary>
     public void On(string on, Obj d) { if (!_stop && Live(on)) _q.TryAdd((on, d)); }
-    public void Start() { LoadState(); if (Demo.On) { Seed(); return; } _t = new Thread(() => { while (!_stop) try { if (_q.TryTake(out var e, 1000)) Match(e.on, e.d); } catch (ObjectDisposedException) { return; } catch (Exception ex) { Log.Write("rules: " + ex.Message); } }) { IsBackground = true, Name = "rules" }; _t.Start(); }
+    public void Start() { if (!App.Win && !Demo.On) return; /* 리눅스에는 아직 없는 기능: 1초마다 깨어나지 않게 */ LoadState(); if (Demo.On) { Seed(); return; } _t = new Thread(() => { while (!_stop) try { if (_q.TryTake(out var e, 1000)) Match(e.on, e.d); } catch (ObjectDisposedException) { return; } catch (Exception ex) { Log.Write("rules: " + ex.Message); } }) { IsBackground = true, Name = "rules" }; _t.Start(); }
     public void Dispose() { _stop = true; _t?.Join(1500); SaveState(); }
     void Match(string on, Obj d)
     {
