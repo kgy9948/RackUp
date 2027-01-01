@@ -47,6 +47,7 @@ public static partial class Cli
             case "help": case "-h": case "/?": return Help(); case "version": Console.WriteLine("RackUp " + App.Version); return 0;
             case "top": { var pal = Pal(); if (Opt("--shot") is { } sh) { var wh = sh.Split('x').Select(int.Parse).ToArray(); Console.Write(Top.Shot(H, pal, wh[0], wh[1], Flag("--color"), Opt("--mode", ""))); return 0; } if (Flag("--themes")) { foreach (var p in Palette.All()) Console.WriteLine($"{p.Id,-14} {p.Name}"); return 0; } Unknown(); return Top.Run(H, pal); }
             case "today": case "fix": case "snap": case "promise": case "promises": return CareCmd(cmd);
+            case "moment": return MomentCmd(); case "note": return NoteCmd(); case "doors": return DoorsCmd(); case "spots": return SpotsCmd(); case "alerts": return AlertsCmd();
             case "ps": return Ps(); case "kill": return Kill(); case "services": case "service-list": case "svc": return Services(); case "disks": case "disk": return Disks(); case "net": return Net_(); case "power": return Power(); case "mem": return Mem(); case "events": return Events(); case "peers": case "peer": return PeersCmd(); case "now": return NowCmd(); case "scene": case "scenes": return SceneCmd(); case "rule": case "rules": return RuleCmd(); case "prog": case "program": return ProgCmd(); case "apps": { var l = List(Op("app.list")); var f = A.FirstOrDefault(); if (f != null) l = l.Where(x => x.Str("name").Contains(f, StringComparison.OrdinalIgnoreCase)).ToList(); return Out(l, () => Table(new[] { L.S("이름", "Name"), L.S("버전", "Version"), L.S("만든 곳", "Publisher"), L.S("크기", "Size") }, l.Select(x => new[] { x.Str("name"), x.Str("version"), x.Str("company"), x.Long("size") > 0 ? U.Size(x.Long("size")) : "" }), "3")); }
             case "updates": { var o = (Obj)Op("upd.state", new Obj("fresh", Flag("--check"))); return Out(o, () => { var p = List(o["pending"]); Console.WriteLine(p.Count == 0 && !App.Win && o.Long("checked") <= 0 ? L.S("이 PC 는 업데이트 목록을 받아 온 적이 없어 알 수 없습니다.", "Not known: this PC has never fetched its list of updates.") : p.Count == 0 ? L.S("설치할 업데이트가 없습니다.", "No updates waiting.") : L.S($"설치할 업데이트 {p.Count}개", $"{p.Count} updates waiting")); foreach (var x in p) Console.WriteLine("  " + x.Str("title")); Console.WriteLine(L.S("마지막 확인: ", "Last checked: ") + When(o.Long("checked"))); }); }
             case "tasks": { var l = List(Op("task.list")); if (!Flag("--all")) l = l.Where(x => !x.Str("folder", "").StartsWith("\\Microsoft")).ToList(); return Out(l, () => Table(new[] { L.S("이름", "Name"), L.S("켜짐", "On"), L.S("언제", "When"), L.S("다음", "Next") }, l.Select(x => new[] { x.Str("name"), x.Bool("on", true) ? "●" : "○", x.Str("when"), x.Str("next") }))); }
@@ -94,7 +95,7 @@ public static partial class Cli
         }
         throw new Fail("args", "net [if|ports|conns|ping|trace|flush]");
     }
-    static int Power() { var act = A.FirstOrDefault(); if (act == null) { using var l = LocalPipe.Connect(); var s = l == null ? new Obj("act", null) : (Obj)l.Call("power.state", null); return Out(s, () => Console.WriteLine(s.Str("act") == null ? L.S("예약한 것이 없습니다.", "Nothing is scheduled.") : s.Str("act") + L.S($" · {s["left"]}초 남음", $" · {s["left"]}s left"))); } A.RemoveAt(0); if (act == "cancel") { using (var l = LocalPipe.Connect()) l?.Call("power.cancel", null); if (App.Win && !App.Demo) RackUp.Win.WPower.Abort(); return Out(new Obj("ok", true), () => Console.WriteLine(L.S("취소했습니다.", "Cancelled."))); } int sec = int.TryParse(Opt("--in", "30"), out var v) ? v : 30; if (!Ask(L.S($"{sec}초 뒤에 {act} 할까요?", $"{act} in {sec} seconds?"))) return 1; using (var l = LocalPipe.Connect()) { var a = new Obj("act", act, "secs", sec, "force", Flag("--force"), "confirm", true); var r = l != null ? l.Call("power.do", a) : Op("power.do", a); if (l == null && sec > 0 && act is not ("shutdown" or "restart")) Thread.Sleep(sec * 1000 + 1500); return Out(r, () => Console.WriteLine(L.S($"{sec}초 뒤에 합니다. 취소: rackup power cancel", $"In {sec} seconds. Cancel: rackup power cancel"))); } }
+    static int Power() { var act = A.FirstOrDefault(); if (act == null) { using var l = LocalPipe.Connect(); var s = l == null ? new Obj("act", null) : (Obj)l.Call("power.state", null); return Out(s, () => Console.WriteLine(s.Sub("quiet") is { } qt ? L.S($"{qt["act"]}: {qt["mins"]}분 동안 쓰지 않으면 합니다", $"{qt["act"]}: once it has not been used for {qt["mins"]} minutes") : s.Str("act") == null ? L.S("예약한 것이 없습니다.", "Nothing is scheduled.") : s.Str("act") + L.S($" · {s["left"]}초 남음", $" · {s["left"]}s left"))); } A.RemoveAt(0); if (act is "ready" or "quiet") return QuietCmd(act); if (act == "cancel") { using (var l = LocalPipe.Connect()) l?.Call("power.cancel", null); if (App.Win && !App.Demo) RackUp.Win.WPower.Abort(); return Out(new Obj("ok", true), () => Console.WriteLine(L.S("취소했습니다.", "Cancelled."))); } int sec = int.TryParse(Opt("--in", "30"), out var v) ? v : 30; if (!Ask(L.S($"{sec}초 뒤에 {act} 할까요?", $"{act} in {sec} seconds?"))) return 1; using (var l = LocalPipe.Connect()) { var a = new Obj("act", act, "secs", sec, "force", Flag("--force"), "confirm", true); var r = l != null ? l.Call("power.do", a) : Op("power.do", a); if (l == null && sec > 0 && act is not ("shutdown" or "restart")) Thread.Sleep(sec * 1000 + 1500); return Out(r, () => Console.WriteLine(L.S($"{sec}초 뒤에 합니다. 취소: rackup power cancel", $"In {sec} seconds. Cancel: rackup power cancel"))); } }
     static int Mem() { if (A.FirstOrDefault() is "auto" or "leaks" or "history" or "limit" or "skip" or "clean") return MemMore(Arg("")); var s = H.Col.SampleNow().Sub("mem"); if (Flag("--trim")) { var r = (Obj)Op("mem.trim"); return Out(r, () => Console.WriteLine(L.S("비운 메모리: ", "Freed: ") + U.Size(r.Num("freed")))); } if (Opt("--clean") is { } w) { var r = (Obj)Op("mem.clean", new Obj("what", w.Split(',').Select(x => (object)x).ToList())); return Out(r, () => Console.WriteLine(L.S("비운 메모리: ", "Freed: ") + U.Size(r.Num("freed")))); } return Out(s, () => { Console.WriteLine(L.S("전체      ", "Total     ") + U.Size(s.Num("total"))); Console.WriteLine(L.S("사용 중   ", "Used      ") + U.Size(s.Num("used")) + $" ({s.Num("pct"):0}%)"); Console.WriteLine(L.S("쓸 수 있음 ", "Available ") + U.Size(s.Num("avail"))); Console.WriteLine(L.S("캐시      ", "Cached    ") + U.Size(s.Num("cache"))); }); }
     /// <summary>메모리: 켜져 있는 RackUp 이 맡은 자동 정리 · 상한 · 기록</summary>
     static int MemMore(string sub)
@@ -226,6 +227,13 @@ public static partial class Cli
               rackup mem auto [off|optimal|efficient|extreme] · leaks · history · limit · skip   자동 정리와 앱마다의 상한
               rackup scene [run 이름|undo 이름] · rule [on|off|test 이름|log]   장면과 규칙
               rackup power shutdown|restart|sleep|hibernate|lock|signout [--in 초] · power cancel
+              rackup power ready          지금 꺼도 되는지 (누가 쓰고 있는지)
+              rackup power quiet shutdown|restart|sleep|hibernate [--mins 10] [--hours 12]   쓰지 않게 되면 하기
+              rackup moment [때] [--mins 15]   눈에 띄는 때 · 그때 있었던 일 (14:30, "2027-01-02 14:30", -3h)
+              rackup note 글 [--at 때]     메모 남기기
+              rackup doors [--all|ok]     열린 문: 어느 프로그램에 누가 닿을 수 있는지
+              rackup spots [add 주소|remove 이름]   지켜볼 곳 (https://… · 주소:포트 · 주소)
+              rackup alerts pause 30m|2h|off   알림 잠시 멈추기
               rackup apps · updates · tasks · startup · events · wake MAC
               rackup events power [--days N]   켜짐 · 꺼짐 · 다시 시작 · 절전 · 갑자기 꺼짐의 기록
               rackup today [N]            오늘(또는 N일 전)의 PC 를 몇 줄로
@@ -263,6 +271,13 @@ public static partial class Cli
               rackup prog [list|end|close|suspend|resume|eco|priority|cpu|mem|cores NAME …|undo|always|watch|usage] [--pc NAME]   programs
               rackup scene [run NAME|undo NAME] · rule [on|off|test NAME|log]   scenes and rules
               rackup power shutdown|restart|sleep|hibernate|lock|signout [--in SEC] · power cancel
+              rackup power ready          whether it is fine to turn off now (who is using it)
+              rackup power quiet shutdown|restart|sleep|hibernate [--mins 10] [--hours 12]   do it once nobody uses the PC
+              rackup moment [TIME] [--mins 15]   notable times, and what happened around one (14:30, "2027-01-02 14:30", -3h)
+              rackup note TEXT [--at TIME]   leave a note
+              rackup doors [--all|ok]     open doors: which programs can be reached, and by whom
+              rackup spots [add ADDRESS|remove NAME]   watched addresses (https://…, HOST:PORT, HOST)
+              rackup alerts pause 30m|2h|off   pause alerts
               rackup apps · updates · tasks · startup · events · wake MAC
               rackup events power [--days N]   on, off, restart, sleep and unexpected loss history
               rackup today [N]            today (or N days ago) in a few lines

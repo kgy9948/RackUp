@@ -1,6 +1,6 @@
 # RackUp API
 
-For clients of a RackUp PC: the web page, the RackUp window, the Android app, other RackUp PCs. Version 0.10.x (answers of 0.9.x stay as they were).
+For clients of a RackUp PC: the web page, the RackUp window, the Android app, other RackUp PCs. Version 0.11.x (answers of earlier versions stay as they were).
 **Promise:** names, arguments and answer fields listed here stay. New fields, new actions and new `ev` kinds may appear at any time, so ignore what you do not know. An unknown action answers `no_op` (that PC is older): hide the function.
 The list of actions is written by `tests/api_doc.py` from the source and from real answers of the demo host (`rackup host --demo`), which is also the best thing to develop against: it changes nothing on the PC.
 
@@ -74,7 +74,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 ### system
 - **`sys.info`** (view): fixed facts about the PC. `host`/`user` are blank when the PC hides its name
   → `{os:text, osId:text, ver:text, build:text, kernel:text, arch:text, host:text, name:text, user:text, boot:int, cpu:text, cores:int, threads:int, mhz:int, gpus:[{name:text, vram:int, driver:text, date:text}], displays:[{name:text, w:int, h:int, hz:int, main:bool}], modules:[{slot:text, size:int, type:text, mhz:int, rated:int, maker:text, part:text}], slots:int, maker:text, model:text, board:text, bios:text, installed:int, theme:text, accent:text}`
-- **`sys.stats`** (view): latest sample (same object as the live `stats` event). `gpu` may be empty, `temp`/`fan`/`watt` may be missing
+- **`sys.stats`** (view) `{look:bool}`: latest sample (same object as the live `stats` event). `gpu` may be empty, `temp`/`fan`/`watt` may be missing
   → `{t:int, cpu:{pct:num, cores:[num], mhz:int, temp:int}, mem:{total:int, used:int, avail:int, pct:num, commit:int, commitMax:int, cache:int, paged:int, nonpaged:int}, gpu:[{name:text, pct:num, memUsed:int, memTotal:int, temp:int, fan:int, watt:int, mhz:int}], disk:{read:int, write:int, list:[{id:text, vols:text, read:int, write:int, busy:num}]}, net:{rx:int, tx:int, list:[{name:text, rx:int, tx:int, main:bool, speed:int}]}, procs:int, threads:int, handles:int, uptime:int}`
 - **`sys.history`** (view) `{range:10m|1h|6h|24h|7d|30d|1y, keys:[text]}`: graph data, up to 700 points per key, `null` = no data. Keys: cpu mem gpu vram (%), diskR diskW netR netW (bytes/s), cpuT gpuT (°C)
   → `{t0:int, step:int, series:{cpu:[num], mem:[num]}}`
@@ -96,6 +96,13 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`snap.diff`** (operate) `{a:text!, b:text}`: what changed between two snapshots. Without `b`: compared with now. Groups of features that are off are left out (`off` = how many)
 - **`snap.del`** (operate · danger) `{id:text!}`: deletes a snapshot
 - **`snap.daily`** (admin) `{on:bool}`: needs **auto**. One snapshot a day by itself, keeps 7
+- **`moment.list`** (view): notable times of the last 30 days (`items`, newest first; `n` = more within ten minutes) and the notes. Since 0.11.0, like everything down to `alert.pause`
+  → `{items:[{t:int, level:text, text:text, n:int}], notes:[{id:text, t:int, text:text, who:text}], box:bool, canBox:bool, canOff:bool}`
+- **`moment.get`** (view) `{t:unix seconds (0 = now), mins:5…180}`: everything known around one moment. `points[]` = time, CPU %, memory %, graphics %, CPU °C, graphics °C, disk bytes/s, network bytes/s (one minute apart, 15 minutes when `rough`). `lines[].kind`: power alert act note snap auto app peer spot door who event install start end. `before` = last reading before the PC went off. Lines of features that are off, or need a higher role, are left out
+  → `{t:int, from:int, to:int, mins:int, now:int, head:text, before:null, level:text, points:[text], rough:bool, lines:[{t:int, kind:text, level:text, text:text, page:text, sub:text, id:text}], more:int, busy:[{name:text, cpu:num, mem:int}], box:bool, missing:[]}`
+- **`note.add`** (operate) `{text:text! (300), t:unix seconds}`: a note, shown at its time. Without `t` it is now
+- **`note.del`** (operate) `{id:text!}`: delete a note
+- **`care.box`** (admin) `{on:bool}`: black box: once a minute the busiest programs, and programs that started or ended, are written to disk for 7 days. Turning on needs the **programs** permission. Turning off deletes what was written
 - **`care.forecast`** (view): LABS (`labs_off` until turned on at `host.set` `labs`). Estimates from daily readings: always show them as estimates, with `basis`. `sure`: low mid high. Empty until `need` days exist
 
 ### process
@@ -191,6 +198,16 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`net.flush`** (operate): empty the DNS cache
 - **`net.dns`** (admin · danger) `{id:text!, servers:[text]}`: empty list = automatic
 - **`net.nic`** (admin · danger) `{id:text!, on:bool}`: adapter on/off. The adapter you came in through is refused
+- **`door.list`** (view): programs that wait for connections. `reach`: 0 this PC, 1 VPN, 2 one network, 3 all networks. `wall` (Windows Firewall, estimated from its rules): open near some blocked off null. `new` = not seen before
+  → `{items:[{id:text, proto:text, port:int, name:text, pid:int, reach:int, what:text, wall:text, first:int, new:bool, say:text}], open:int, new:int, watch:bool, fw:bool, past:[{t:int, text:text}], port:int}`
+- **`door.ok`** (operate) `{ids:[text] | all:bool}`: mark new doors as known
+- **`door.watch`** (admin) `{on:bool}`: look every two minutes and tell about new doors that can be reached
+- **`spot.list`** (view): watched addresses. `state`: new up down nonet off. `up` = percent of answers over 30 days, `ms` = last answer, `cert` = expiry of the certificate
+  → `{items:[{id:text, name:text, kind:text, host:text, port:int, url:text, mins:int, on:bool, tell:bool, self:bool, state:text, since:int, at:int, ms:int, why:null, up:num, checks:int, days:[{d:text, pct:int, ms:int}], hist:[{t:int, kind:text, down:int, why:text}], cert:int}], down:int}`
+- **`spot.check`** (operate) `{id:text!}`: knock now and wait for the result
+  → `{id:text, name:text, kind:text, host:text, port:int, url:text, mins:int, on:bool, tell:bool, self:bool, state:text, since:int, at:int, ms:int, why:null, up:num, checks:int, days:[{d:text, pct:int, ms:int}], hist:[{t:int, kind:text, down:int, why:text}]}`
+- **`spot.set`** (admin) `{id:text, name:text, kind:tcp|web|ping, host:text, port:int, url:text, mins:int, on:bool, tell:bool, self:bool}`: add (no `id`) or change. `self` accepts a certificate the server made itself. Content of pages is never read
+- **`spot.del`** (admin) `{id:text!}`: stop watching and delete its history
 - **`net.wifi`** (view) `{scan:bool}`: Wi-Fi networks. `scan:true` searches again
   → `{has:bool, nic:text, nets:[{ssid:text, signal:int, secure:bool, saved:bool}]}`
 - **`net.ping`** (operate) `{host:text!, count:int}`: ping from that PC
@@ -249,7 +266,10 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`power.do`** (operate · danger) `{act:shutdown|restart|sleep|hibernate|lock|signout, secs:int, force:bool}`: planned after `secs` (30 by default), then `power.cancel` still works. Allowed `act` values come from `power.state.acts`
 - **`power.cancel`** (operate): call off the plan
 - **`power.state`** (view): `act` null = nothing planned, else `left` seconds
-  → `{act:null, at:int, left:int, acts:[text]}`
+  → `{act:null, at:int, left:int, quiet:null, acts:[text]}`
+- **`power.ready`** (operate): is anybody using the PC? `busy[]` = signs, `unknown[]` = what cannot be known here
+  → `{ok:bool, busy:[{id:text, text:text, page:text}], unknown:[]}`
+- **`power.quiet`** (operate · danger) `{act:shutdown|restart|sleep|hibernate, mins:2…240, hours:1…72}`: do it once nobody has used the PC for `mins` minutes, with a one-minute notice that is taken back if somebody returns. Given up after `hours`. `power.cancel` cancels. Forgotten when RackUp closes
 
 ### file
 - **`file.list`** (view · files) `{path}`: no `path` = the allowed folders. Paths look like `/name/sub` and never leave them
@@ -264,8 +284,9 @@ Sample shapes come from the demo; `null` stands for "often empty".
 
 ### alert
 - **`alert.get`** (operate): alert switches and channels
-  → `{disk:bool, diskPct:int, cpu:bool, cpuPct:int, cpuMin:int, mem:bool, memPct:int, temp:bool, tempC:int, health:bool, login:bool, pcOn:bool, pcOff:bool, pcLost:bool, services:[], clanoti:bool, webhook:text, webhookKind:text, mail:bool, mailHost:text, mailPort:int, mailUser:text, mailTo:text, quietFrom:int, quietTo:int, mailHasPw:bool, clanotiHere:bool}`
+  → `{disk:bool, diskPct:int, cpu:bool, cpuPct:int, cpuMin:int, mem:bool, memPct:int, temp:bool, tempC:int, health:bool, login:bool, pcOn:bool, pcOff:bool, pcLost:bool, services:[], clanoti:bool, webhook:text, webhookKind:text, mail:bool, mailHost:text, mailPort:int, mailUser:text, mailTo:text, quietFrom:int, quietTo:int, mailHasPw:bool, clanotiHere:bool, pause:int}`
 - **`alert.set`** (admin) `{any key of alert.get, mailPw}`: only the keys you send are changed
+- **`alert.pause`** (operate) `{mins:int (0 = end)}`: alerts are recorded but not sent, then summed up in one
 - **`alert.test`** (admin): sends a test through every channel
 - **`alert.list`** (view): last 100. `level`: info warn bad, `page` = where it leads. Use `t`+`key` as the id
   → `[{t:int, key:text, level:text, title:text, body:text}]`
@@ -299,7 +320,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 - **`auto.list`** (view): scenes and rules. `can` = may make them, `run` = may run scenes. `last` of a scene: `end:0` = still running, `steps[].state` = wait run ok same bad skip, `undo` > 0 = can be undone. `rest` of a rule = paused until
   → `{can:bool, run:bool, on:bool, rehearse:bool, scenes:[{id:text, name:text, pin:bool, stop:bool, steps:[{do:text, pc:text, app:text, act:text, say:text, danger:bool, level:text}]}], rules:[{id:text, name:text, on:bool, when:{on:text, app:text, crash:bool}, say:text, max:int, tries:int, steps:[{do:text, pc:text, app:text, act:text, say:text, danger:bool, text:text}], last:{t:int, ok:bool, test:null}}]}`
 - **`auto.choices`** (admin): needs **auto**. Everything the editor offers: PCs, their apps with `acts:[{id, label, danger, undo}]` and `fields:[{id, label, as, opts:[{v, label}]}]`
-  → `{pcs:[{pc:text, name:text, state:text, can:bool, apps:[{id:text, name:text, acts:[{…}], fields:[{…}]}]}], peers:[{id:text, name:text, wake:bool}], helper:bool}`
+  → `{pcs:[{pc:text, name:text, state:text, can:bool, apps:[{id:text, name:text, acts:[{…}], fields:[{…}]}]}], peers:[{id:text, name:text, wake:bool}], spots:[{id:text, name:text}], helper:bool}`
 - **`auto.log`** (view) `{max:int}`: what ran, newest first. `kind`: scene undo rule rest
   → `[{t:int, kind:text, id:text, name:text, why:text, ok:bool, steps:[{say:text, state:text, try:int}]}]`
 - **`scene.set`** (admin) `{id, name, pin:bool, stop:bool, steps:[{do:app, pc:text, app:id, act:id} | {do:prog, name:text (file name), act:end|suspend|resume|eco.on|eco.off|priority|cpu, level, pct} | {do:mem, level} | {do:svc, name, act:start|restart} | {do:wake, pc} | {do:wait, secs} | {do:notify, text}]}`: needs **auto** (and **apps** for app steps, **progs** for program steps), `confirm:true`. Without `id` a new one
@@ -320,7 +341,7 @@ Sample shapes come from the demo; `null` stands for "often empty".
 
 ### host
 - **`host.state`** (view): the RackUp on that PC. View and operate get the first part only; `config`, `urls`, `modules` and so on are for admin
-  → `{name:text, version:text, service:bool, win:bool, helper:bool, admin:bool, web:{on:bool, error:text, port:int, live:int, fp:text, conns:int, certFrom:text, certTo:text, certSelf:bool}, sessions:int, power:{act:null, at:int, left:int, acts:[text]}, agent:bool, demo:bool, config:{port:int, wanPort:int, upnpPort:int, remote:bool, lan:bool, vpn:bool, wan:bool, upnp:bool, p2p:bool, hostName:text, extraHosts:[], vpnRanges:[], openNets:[], openCidrs:[], openRole:text, pinMinutes:int, idleMinutes:int, sessionHours:int, confirmNear:text, confirmFar:text, askNew:bool, watch:bool, hideName:bool, off:[text], roots:[{path:text, write:bool}], protect:[], labs:{}}, urls:[text], addrs:[{ip:text, v6:bool, net:text, nic:text, main:bool}], remote:{upnp:text, upnpNote:text, external:text, p2p:bool, p2pReady:bool, p2pError:text, p2pLinks:[], tailscale:bool, tailscaleIp:text}, devices:int, accounts:int, fwOk:bool, fw:null, fwNet:null, svcInstalled:bool, svcVersion:text, data:text, modules:[{id:text, ko:text, en:text, dko:text, den:text, on:bool}]}`
+  → `{name:text, version:text, service:bool, win:bool, helper:bool, admin:bool, web:{on:bool, error:text, port:int, live:int, fp:text, conns:int, certFrom:text, certTo:text, certSelf:bool}, sessions:int, power:{act:null, at:int, left:int, quiet:null, acts:[text]}, agent:bool, demo:bool, config:{port:int, wanPort:int, upnpPort:int, remote:bool, lan:bool, vpn:bool, wan:bool, upnp:bool, p2p:bool, hostName:text, extraHosts:[], vpnRanges:[], openNets:[], openCidrs:[], openRole:text, pinMinutes:int, idleMinutes:int, sessionHours:int, confirmNear:text, confirmFar:text, askNew:bool, watch:bool, hideName:bool, off:[text], roots:[{path:text, write:bool}], protect:[], labs:{}}, urls:[text], addrs:[{ip:text, v6:bool, net:text, nic:text, main:bool}], remote:{upnp:text, upnpNote:text, external:text, p2p:bool, p2pReady:bool, p2pError:text, p2pLinks:[], tailscale:bool, tailscaleIp:text}, devices:int, accounts:int, fwOk:bool, fw:null, fwNet:null, svcInstalled:bool, svcVersion:text, data:text, modules:[{id:text, ko:text, en:text, dko:text, den:text, on:bool}]}`
 - **`host.set`** (admin) `{any key of host.state.config}`: only the keys you send. Connection and sign-in keys only at the PC (error `local_only`)
 - **`host.module`** (admin) `{id, on:bool}`: feature off (admin) or on again (only at the PC)
 - **`host.ui`** (view) `{set:{}}`: this device's own small settings, kept on the PC (max 8 KB). Without `set` just reads

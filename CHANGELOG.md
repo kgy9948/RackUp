@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.11.0 (2027-01-02) — 그때 보기 · Look back
+- **그때 보기** (돌보기): PC 가 꺼졌거나 느렸던 때를 고르면 그 앞뒤에 있었던 일을 한 줄기로 보여 줍니다. 그래프, 켜짐과 꺼짐, 알림, 시스템 기록의 오류, 설치한 것, 다른 PC, RackUp 이 한 일. 켜짐 · 꺼짐 기록이나 알림의 시각을 눌러도 열립니다
+- **블랙박스** (처음에는 꺼짐): 1분에 한 번 바쁜 프로그램의 이름을 적어, PC 가 갑자기 꺼져도 마지막에 무엇이 바빴는지 남깁니다. 7일치만, 그 PC 안에만. 끄면 적은 것도 지웁니다
+- **메모**: 부품을 바꾸거나 무엇을 설치한 날을 적어 두면 그때 보기와 오늘의 PC 에 나옵니다
+- **열린 문** (네트워크): 연결을 기다리는 프로그램과 포트, 누가 닿을 수 있는지, 방화벽이 막는지, 전에 없던 것인지. 새 문이 열리면 알리기(처음에는 꺼짐)
+- **지켜볼 곳** (네트워크): 웹 사이트 · 포트 · 핑으로 주소가 살아 있는지 확인하고, 끊기면 알립니다. 응답 시간, 30일의 비율, 끊긴 기록, 인증서 기한. 자동화의 규칙에서도 쓸 수 있습니다
+- **지금 꺼도 될까요? · 조용해지면 끄기** (전원): 사람, 화면을 채운 프로그램, 바쁜 CPU · 디스크 · 네트워크, 공유 폴더, 원격 접속, 설치 작업을 살핍니다. 쓰지 않게 되면 1분 전에 알린 뒤 끄기 · 다시 시작 · 절전을 하고, 그사이 누가 쓰기 시작하면 그만두고 다시 기다립니다
+- **알림 잠시 멈추기**: 멈춘 동안의 알림은 기록만 하고, 끝나면 몇 개였는지 한 번에 알립니다
+- Windows · 리눅스 · Android 에서, 웹 페이지와 명령줄(`rackup moment · note · doors · spots · power ready · power quiet · alerts pause`)로도 됩니다. 리눅스 창에는 그때 보기 · 메모 · 블랙박스 · 조용해지면 끄기가 있고, 나머지는 웹 페이지에 있습니다
+- **고침 (보안)**: 드라이브처럼 넓은 폴더를 허용한 기기가 RackUp 자신의 설정 폴더에 닿을 수 있던 것을 막았습니다. 넓은 폴더를 허용해 두었다면 꼭 업데이트하세요
+- **고침 (보안)**: 로그인 전 요청과 연결 코드 중계가 보내는 글의 크기를 제한하고, 깊게 겹친 JSON 을 거절합니다. Android 앱은 SHA-256 이 맞고 RackUp 의 릴리스에 있는 파일만 업데이트로 받습니다
+- **고침 (기록)**: 켤 때 기록 파일을 잠깐 읽지 못하면 켜짐 기록 · 돌보기 기록 · 쓴 양 등이 빈 것으로 바뀌던 것을 막고, 바로 앞의 사본을 남깁니다. 글을 저장하다 디스크가 끊기면 쓴 글을 옆 파일로 남깁니다
+- 고침: 다른 PC 가 기다리지 않고 답하면 쉼 없이 되묻던 것. 리눅스의 찌꺼기 정리가 오래 켜 둔 tmux · X · ssh 의 통로 파일을 지울 수 있던 것. 리눅스에서 '잠금'이 되지 않던 것
+
+---
+- **Look back** (Care): pick a time when the PC went off or was slow and see everything around it in one line of events: graphs, on and off, alerts, errors from the system log, installs, other PCs, what RackUp did. Times in the on/off history and in alerts open it too
+- **Black box** (off at first): writes down the busiest programs once a minute, so you know what was running last even if the PC dies. Kept for 7 days on that PC only, deleted when you turn it off
+- **Notes**: write down when you changed a part or installed something. They appear in Look back and Today
+- **Open doors** (Network): programs waiting for connections, who can reach them, whether the firewall blocks them, and which are new. Alerts for new doors are off at first
+- **Watched addresses** (Network): checks a website, port or ping and tells you when it stops. Response time, share over 30 days, outages, certificate expiry. Rules in Automation can use it
+- **Is it fine to turn off now? · When quiet** (Power): looks for people, full-screen programs, a busy CPU, disk or network, shared folders, remote sessions and installs. Once nobody uses the PC it shuts down, restarts or sleeps after a one-minute notice, and goes back to waiting if somebody returns
+- **Pause alerts**: alerts are recorded meanwhile and summed up in one afterwards
+- Works on Windows, Linux and Android, and from the web page and the command line (`rackup moment, note, doors, spots, power ready, power quiet, alerts pause`). The Linux window has Look back, notes, the black box and When quiet; the rest is on the web page
+- **Fixed (security)**: a device allowed into a wide folder, such as a whole drive, could reach RackUp's own settings folder. If you allow such a folder, please update
+- **Fixed (security)**: limits on the size of requests before sign-in and of messages from the connection-code relay, and deeply nested JSON is refused. The Android app only takes updates with a matching SHA-256 from RackUp's own releases
+- **Fixed (records)**: if a record file could not be read for a moment at start, the on/off history, care records, use and others were replaced with empty ones. That no longer happens, and a last good copy is kept. If the disk fails while saving a text, what you wrote stays in a file next to it
+- Fixed: asking another PC without a pause when it answers at once. Linux clean-up could remove socket files of long-running tmux, X and ssh. Lock did not work on Linux
+
 ## 0.10.3-2 (리눅스 파일만 다시 · Linux files only, 2026-12-27)
 - **켤 때 나오는 로고에 흰 줄이 뒤엉켜 보이던 것을 고쳤습니다**
 - **KDE Plasma 의 작업 표시줄과 앱 메뉴에 아이콘이 비어 보이던 것을 고쳤습니다.** 한 번 켜면 이미 있던 메뉴 항목도 고쳐집니다

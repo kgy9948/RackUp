@@ -1,7 +1,7 @@
 // 그래프: 영역 그래프(마우스를 올리면 값) · 칸 막대 · 사용량 지도. 색은 테마 변수만 씀
 import { h, s, t, size, fill } from './core.js';
 
-/** 지난 시간 그래프. series: [{name, color(css 변수), pts:[[초, 값|null]…]}], opt: {max, unit(v), from, to, height} */
+/** 지난 시간 그래프. series: [{name, color(css 변수), pts:[[초, 값|null]…]}], opt: {max, unit(v), from, to, height, gap: 이만큼(초) 비면 잇지 않음} */
 export function timeChart(opt) {
   const W = 600, H = opt.height || 120, box = h('div.chart'), tip = h('div.tip', { hidden: true }), svg = s('svg', { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: 'none', role: 'img' });
   const top = h('span.ytop'), left = h('small'), right = h('small'), line = s('line', { y1: 0, y2: H, class: 'cross', visibility: 'hidden' }), g = s('g'); let S = [], from = 0, to = 1, max = 1;
@@ -10,7 +10,7 @@ export function timeChart(opt) {
   function set(series, a, b, clock) {
     S = series; from = a; to = b; max = opt.max || niceMax(Math.max(opt.min || 1, ...series.flatMap(q => q.pts.map(p => p[1] ?? 0)))); top.textContent = opt.unit(max); left.textContent = (clock || stamp)(a, b - a); right.textContent = (clock || stamp)(b, b - a); g.replaceChildren();
     for (const q of series) {
-      let run = []; const runs = []; let prev = null; const gap = Math.max(12, (b - a) / 40); for (const p of q.pts) { if (p[1] == null || p[0] < a) { if (p[1] == null && run.length) { runs.push(run); run = []; } continue; } if (prev && p[0] - prev > gap && run.length) { runs.push(run); run = []; } run.push(p); prev = p[0]; } if (run.length) runs.push(run);
+      let run = []; const runs = []; let prev = null; const gap = Math.max(opt.gap || 12, (b - a) / 40); for (const p of q.pts) { if (p[1] == null || p[0] < a) { if (p[1] == null && run.length) { runs.push(run); run = []; } continue; } if (prev && p[0] - prev > gap && run.length) { runs.push(run); run = []; } run.push(p); prev = p[0]; } if (run.length) runs.push(run);
       for (const r of runs) { const d = r.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(''); if (!q.thin) g.append(s('path', { d: d + `L${X(r[r.length - 1][0]).toFixed(1)} ${H}L${X(r[0][0]).toFixed(1)} ${H}Z`, class: 'area ' + (q.color || 'c1') })); g.append(s('path', { d, class: 'ln ' + (q.color || 'c1'), 'vector-effect': 'non-scaling-stroke' })); }
     }
     svg.setAttribute('aria-label', series.map(q => { const l = q.pts.filter(p => p[1] != null).pop(); return q.name + ' ' + (l ? opt.unit(l[1]) : '–'); }).join(', '));

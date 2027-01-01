@@ -91,6 +91,13 @@
 "",
 "demo1"
 ]
+},
+"moment.get": {
+"mins": 60
+},
+"power.ready": {},
+"spot.check": {
+"id": "jelly"
 }
 },
 "sys.info": [
@@ -860,5 +867,65 @@ null,
 "fleet.run": [
 "do:text!, pcs:[text]!, name:text",
 "one action on several PCs, `\"\"` = this one. Needs admin + **apps** here; on a linked PC only what the link allows. `rows[].state`: ok same off bad. Restart and shutdown wait one minute and can be cancelled (`undo`)"
+],
+"moment.list": [
+null,
+"notable times of the last 30 days (`items`, newest first; `n` = more within ten minutes) and the notes. Since 0.11.0, like everything down to `alert.pause`"
+],
+"moment.get": [
+"t:unix seconds (0 = now), mins:5…180",
+"everything known around one moment. `points[]` = time, CPU %, memory %, graphics %, CPU °C, graphics °C, disk bytes/s, network bytes/s (one minute apart, 15 minutes when `rough`). `lines[].kind`: power alert act note snap auto app peer spot door who event install start end. `before` = last reading before the PC went off. Lines of features that are off, or need a higher role, are left out"
+],
+"note.add": [
+"text:text! (300), t:unix seconds",
+"a note, shown at its time. Without `t` it is now"
+],
+"note.del": [
+"id:text!",
+"delete a note"
+],
+"care.box": [
+"on:bool",
+"black box: once a minute the busiest programs, and programs that started or ended, are written to disk for 7 days. Turning on needs the **programs** permission. Turning off deletes what was written"
+],
+"door.list": [
+null,
+"programs that wait for connections. `reach`: 0 this PC, 1 VPN, 2 one network, 3 all networks. `wall` (Windows Firewall, estimated from its rules): open near some blocked off null. `new` = not seen before"
+],
+"door.ok": [
+"ids:[text] | all:bool",
+"mark new doors as known"
+],
+"door.watch": [
+"on:bool",
+"look every two minutes and tell about new doors that can be reached"
+],
+"spot.list": [
+null,
+"watched addresses. `state`: new up down nonet off. `up` = percent of answers over 30 days, `ms` = last answer, `cert` = expiry of the certificate"
+],
+"spot.check": [
+"id:text!",
+"knock now and wait for the result"
+],
+"spot.set": [
+"id:text, name:text, kind:tcp|web|ping, host:text, port:int, url:text, mins:int, on:bool, tell:bool, self:bool",
+"add (no `id`) or change. `self` accepts a certificate the server made itself. Content of pages is never read"
+],
+"spot.del": [
+"id:text!",
+"stop watching and delete its history"
+],
+"power.ready": [
+null,
+"is anybody using the PC? `busy[]` = signs, `unknown[]` = what cannot be known here"
+],
+"power.quiet": [
+"act:shutdown|restart|sleep|hibernate, mins:2…240, hours:1…72",
+"do it once nobody has used the PC for `mins` minutes, with a one-minute notice that is taken back if somebody returns. Given up after `hours`. `power.cancel` cancels. Forgotten when RackUp closes"
+],
+"alert.pause": [
+"mins:int (0 = end)",
+"alerts are recorded but not sent, then summed up in one"
 ]
 }

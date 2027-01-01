@@ -11,21 +11,32 @@ public sealed class Alerts
     readonly Host _h; readonly List<Obj> _log; readonly Dictionary<string, long> _sent = new(); readonly Dictionary<string, long> _since = new(); long _slowAt; DateTime _certDay; public event Action<Obj> Raised; string P => Path.Combine(App.DataDir, "alerts.json");
     /// <summary>시험용: 진짜로 보내는 대신</summary>
     public Action<string, Obj> FakeSend;
-    public Alerts(Host h) { _h = h; _log = new(); Store.Read(P, t => _log.AddRange(((List<object>)Json.Parse(t)).OfType<Obj>())); }
+    public Alerts(Host h) { _h = h; _log = new(); Store.Read(P, t => { _log.Clear(); _log.AddRange(((List<object>)Json.Parse(t)).OfType<Obj>()); }); }
     static readonly Obj Def = new("disk", true, "diskPct", 90, "cpu", true, "cpuPct", 95, "cpuMin", 5, "mem", true, "memPct", 95, "temp", true, "tempC", 90, "health", true, "login", true, "pcOn", false, "pcOff", false, "pcLost", true, "services", new List<object>(), "clanoti", true, "webhook", "", "webhookKind", "json", "mail", false, "mailHost", "", "mailPort", 587, "mailUser", "", "mailTo", "", "quietFrom", -1, "quietTo", -1);
     object V(string k) => _h.Cfg.Alerts.Has(k) ? _h.Cfg.Alerts[k] : Def[k]; bool B(string k) => V(k) is true; double D(string k) => new Obj("v", V(k)).Num("v"); string S(string k) => V(k) as string ?? "";
-    public Obj Settings() { var o = new Obj(); foreach (var k in Def.Keys) o[k] = V(k); o["mailHasPw"] = _h.Cfg.Alerts.Str("mailPw", "").Length > 0; o["clanotiHere"] = Clanoti() != null; return o; }
+    public Obj Settings() { var o = new Obj(); foreach (var k in Def.Keys) o[k] = V(k); o["mailHasPw"] = _h.Cfg.Alerts.Str("mailPw", "").Length > 0; o["clanotiHere"] = Clanoti() != null; o["pause"] = Paused ? PauseTo : 0L; return o; }
+    // ── 잠시 멈춤: 그동안의 알림은 적어만 두고, 끝나면 몇 개였는지 한 번에 알림 ──
+    public long PauseTo => _h.Cfg.Alerts.Long("pause"); bool Paused => PauseTo > U.Now;
+    public object Pause(Ctx c, Obj a)
+    {
+        int mins = Math.Clamp(a.Int("mins"), 0, 7 * 1440); var o = new Obj(); foreach (var kv in _h.Cfg.Alerts) o[kv.Key] = kv.Value; long was = PauseTo; if (mins == 0) o.Remove("pause"); else { o["pause"] = U.Now + mins * 60L; if (was <= U.Now) o["pauseFrom"] = U.Now; } _h.Cfg.Alerts = o; _h.Cfg.Save(); if (mins == 0 && was > 0) Resume(); _h.Fire("alerts", new Obj("pause", PauseTo)); return new Obj("ok", true, "pause", PauseTo);
+    }
+    void Resume()
+    {
+        long from = _h.Cfg.Alerts.Long("pauseFrom"); var o = new Obj(); foreach (var kv in _h.Cfg.Alerts) if (kv.Key is not ("pause" or "pauseFrom")) o[kv.Key] = kv.Value; _h.Cfg.Alerts = o; _h.Cfg.Save(); _h.Fire("alerts", new Obj("pause", 0)); if (from <= 0) return; List<Obj> l; lock (_log) l = _log.Where(x => x.Long("t") >= from && x.Bool("quiet")).ToList(); if (l.Count == 0) return;
+        Now("pause:" + U.Now, l.Any(x => x.Str("level") is "bad" or "warn") ? "warn" : "info", L.S($"멈춘 동안 알림이 {l.Count}개 있었습니다", $"{l.Count} alert{(l.Count == 1 ? "" : "s")} while paused"), string.Join(" · ", l.TakeLast(3).Reverse().Select(x => x.Str("title"))) + (l.Count > 3 ? " …" : ""), "alert");
+    }
     public object Set(Obj a)
     {
         var o = new Obj(); foreach (var kv in _h.Cfg.Alerts) o[kv.Key] = kv.Value; foreach (var k in Def.Keys) if (a.Has(k) && (a[k]?.GetType() == Def[k].GetType() || a[k] is long or double or int && Def[k] is int)) o[k] = a[k] is string s ? U.Clean(s, 500) : a[k];
         if (o.Str("webhook", "") is { Length: > 0 } w && !(Uri.TryCreate(w, UriKind.Absolute, out var u) && u.Scheme is "https" or "http" && u.UserInfo.Length == 0)) throw new Fail("args", L.S("웹훅 주소가 맞지 않습니다.", "The webhook address is not valid.")); if (a.Has("mailPort") && a.Int("mailPort") is < 1 or > 65535) throw new Fail("args", L.S("메일 포트는 1 ~ 65535 사이의 번호여야 합니다.", "The mail port must be between 1 and 65535.")); if (a.Str("mailPw") is { } pw) o["mailPw"] = pw.Length > 0 ? Vault.Seal(pw) : ""; _h.Cfg.Alerts = o; _h.Cfg.Save(); return Settings();
     }
-    public List<Obj> Recent() { lock (_log) return Enumerable.Reverse(_log).Take(100).ToList(); }
+    public List<Obj> Recent(int n = 100) { lock (_log) return Enumerable.Reverse(_log).Take(n).ToList(); }
 
     /// <summary>수집기가 부름. 지금 상태에서 규칙 검사</summary>
     public void Tick(Obj s)
     {
-        long now = U.Now; if (!_h.Cfg.IsOn("alert")) return;
+        long now = U.Now; if (PauseTo is > 0 and var until && until <= now) Resume(); if (!_h.Cfg.IsOn("alert")) return;
         Hold("cpu", B("cpu") && s.Sub("cpu").Num("pct") >= D("cpuPct"), (long)D("cpuMin") * 60, () => (L.S("CPU 가 계속 바쁩니다", "The CPU stays busy"), L.S($"{D("cpuMin")}분 넘게 {D("cpuPct")}% 이상입니다. ", $"Above {D("cpuPct")}% for over {D("cpuMin")} minutes. ") + Top("cpu")));
         Hold("mem", B("mem") && s.Sub("mem").Num("pct") >= D("memPct"), 60, () => (L.S("메모리가 거의 찼습니다", "Memory is almost full"), $"{s.Sub("mem").Num("pct"):0}% · " + Top("mem")));
         double t = Math.Max(s.Sub("cpu").Num("temp"), (s["gpu"] as List<object>)?.OfType<Obj>().Select(x => x.Num("temp")).DefaultIfEmpty(0).Max() ?? 0); Hold("temp", B("temp") && t >= D("tempC"), 30, () => (L.S("PC 가 뜨겁습니다", "The PC is hot"), $"{t:0} °C"));
@@ -49,7 +60,7 @@ public sealed class Alerts
     }
     Task Put(string key, string level, string title, string body, string page)
     {
-        bool quiet = Quiet(); var o = new Obj("t", U.Now, "key", key, "level", level, "title", title, "body", body); if (page != null) o["page"] = page; if (quiet) o["quiet"] = true; lock (_log) { _log.Add(o); if (_log.Count > 300) _log.RemoveRange(0, 100); try { Store.Write(P, Json.Write(_log)); } catch (Exception ex) { Log.Write("alerts: " + ex.Message); } }
+        bool quiet = Quiet() || Paused; var o = new Obj("t", U.Now, "key", key, "level", level, "title", title, "body", body); if (page != null) o["page"] = page; if (quiet) o["quiet"] = true; lock (_log) { _log.Add(o); if (_log.Count > 300) _log.RemoveRange(0, 100); try { Store.Write(P, Json.Write(_log)); } catch (Exception ex) { Log.Write("alerts: " + ex.Message); } }
         try { Raised?.Invoke(o); } catch { } return quiet ? Task.CompletedTask : Task.Run(() => SendAll(o));
     }
     bool Quiet() { int f = (int)D("quietFrom"), t = (int)D("quietTo"), h = DateTime.Now.Hour; return f >= 0 && t >= 0 && f != t && (f < t ? h >= f && h < t : h >= f || h < t); }

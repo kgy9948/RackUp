@@ -31,6 +31,7 @@ public sealed partial class Care
             if (today) foreach (var p in Promises().Where(x => x.Bool("on"))) { Keeping s; lock (_lk) _st.TryGetValue(p.Str("id"), out s); if (s?.Ok == false) Add("promise", "warn", L.S($"지금 지켜지지 않는 약속: {p.Str("name")}", $"A promise is not being kept: {p.Str("name")}"), "auto/promise"); }
         }
         if (today && See(c, "care")) { int n = Cards(c).Count(x => x.Level != "info"); if (n > 0) Add("fix", "info", L.S($"바로 고칠 수 있는 것이 {n}가지 있습니다.", $"{n} thing{(n == 1 ? "" : "s")} can be fixed right away."), "care/fix"); }
+        if (See(c, "care")) { List<Obj> ns; lock (_lk) ns = _notes.Where(x => x.Long("t") >= from && x.Long("t") < to).OrderBy(x => x.Long("t")).Take(5).ToList(); foreach (var x in ns) Add("note:" + x.Str("id"), "info", L.S("메모: ", "Note: ") + x.Str("text"), "care/moment/" + x["t"]); }
         int bad = l.Count(x => x.Str("level") is "warn" or "bad"); l = l.OrderByDescending(x => Array.IndexOf(Lv, x.Str("level")) >= 2).ToList();
         return new Obj("t", Now, "day", Day(from), "back", back, "level", l.Any(x => x.Str("level") == "bad") ? "bad" : bad > 0 ? "warn" : "good", "head", bad > 0 ? L.S($"살펴볼 것이 {bad}가지 있습니다.", $"{bad} thing{(bad == 1 ? "" : "s")} to look at.") : l.Count == 0 ? L.S("이날의 기록이 없습니다.", "Nothing was recorded that day.") : today ? L.S("별일 없는 하루입니다.", "An uneventful day so far.") : L.S("별일 없던 하루입니다.", "It was an uneventful day."), "lines", l, "forecast", Lab("forecast"));
     }

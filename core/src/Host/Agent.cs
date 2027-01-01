@@ -15,7 +15,11 @@ public static class Agent
     public static object Forward(Host h, string op, Obj a) => Need(h).Call("run", new Obj("op", op, "args", a, "roots", h.Cfg.Roots), 600000);
 
     // ── 파일 조각 ──
-    public static async Task Download(Host h, string path, long from, long to, Func<string, long, Task> head, Stream o, CancellationToken ct)
+    /// <summary>지금 오가는 파일 조각 수 (끄기 전에 살필 때). 조각 사이의 짧은 틈은 20초까지 이어진 것으로 봄</summary>
+    public static int Busy => Math.Max(Volatile.Read(ref _moving), Environment.TickCount64 - Volatile.Read(ref _moved) < 20000 ? 1 : 0); static int _moving; static long _moved = -1L << 40;
+    static async Task<T> Move<T>(Func<Task<T>> f) { Interlocked.Increment(ref _moving); try { return await f(); } finally { Interlocked.Decrement(ref _moving); Volatile.Write(ref _moved, Environment.TickCount64); } }
+    public static Task Download(Host h, string path, long from, long to, Func<string, long, Task> head, Stream o, CancellationToken ct) => Move(async () => { await Download1(h, path, from, to, head, o, ct); return 0; });
+    static async Task Download1(Host h, string path, long from, long to, Func<string, long, Task> head, Stream o, CancellationToken ct)
     {
         if (!App.Split)
         {
@@ -29,7 +33,7 @@ public static class Agent
     public static async Task<Obj> Upload(Host h, string dir, string name, long off, bool end, Stream i, CancellationToken ct, string tag = null, long size = -1, bool id = false)
     {
         var key = tag + "/" + dir + "/" + name; if (id && end && Fin.TryGetValue(key, out var was) && was.off == off) { await i.CopyToAsync(Stream.Null, ct); return was.r; }
-        var r = await Upload1(h, dir, name, off, end, i, ct, tag, size); if (id && end) { foreach (var k in Fin.Where(x => U.Now - x.Value.at > 600).Select(x => x.Key)) Fin.TryRemove(k, out _); Fin[key] = (off, r, U.Now); } return r;
+        var r = await Move(() => Upload1(h, dir, name, off, end, i, ct, tag, size)); if (id && end) { foreach (var k in Fin.Where(x => U.Now - x.Value.at > 600).Select(x => x.Key)) Fin.TryRemove(k, out _); Fin[key] = (off, r, U.Now); } return r;
     }
     public static object Drop(Host h, string dir, string name, string tag) => App.Split ? Need(h).Call("drop", new Obj("dir", dir, "name", name, "tag", tag, "roots", h.Cfg.Roots)) : h.Files.Drop(dir, name, tag);
     static async Task<Obj> Upload1(Host h, string dir, string name, long off, bool end, Stream i, CancellationToken ct, string tag, long size)

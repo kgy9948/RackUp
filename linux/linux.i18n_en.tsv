@@ -147,3 +147,48 @@ root 가 아니라 내 사용자로 돕니다.	It runs as your own user, not as 
 Now 앱 다루기, 장면과 규칙(자동화), 앱마다 묶어 다루기와 상한, 메모리 자동 정리, 방화벽 · 업데이트 · 꾸러미를 바꾸는 일(보여 주기만 함), 블루 스크린 기록. 갑자기 꺼진 까닭은 리눅스가 남기지 않아 언제였는지만 알려 줍니다.	Controlling the Now apps, scenes and rules (automation), handling programs as groups with limits, automatic memory clean-up, changing the firewall, updates or packages (they are only shown), and crash codes. Linux does not record why the power was lost, so only the time is shown.
 RackUp 호스트가 켜지지 않았습니다. (코드 {0})	The RackUp host did not start. (code {0})
 RackUp 호스트에 연결하는 중입니다.	Connecting to the RackUp host.
+그때 보기	Look back
+컴퓨터가 꺼졌거나 느렸던 때를 고르면, 그 앞뒤에 있었던 일을 한곳에 모아 보여 줍니다.	Pick a time when the computer went off or was slow, and see everything around it in one place.
+지난 30일에 눈에 띄는 때가 없습니다.	Nothing stands out in the last 30 days.
+이때 보기	Look
+날과 시각을 2027-01-02 14:30 처럼 적으세요.	Write the date and time like 2027-01-02 14:30.
+메모	Notes
+부품을 바꾸거나 무엇을 설치한 날을 적어 두면, 나중에 그때와 견주기 쉽습니다.	Write down when you changed a part or installed something. It helps later.
+예: 램을 바꿈	e.g. Replaced the memory
+적기	Save
+적었습니다.	Saved.
+그때	Then
+이 메모를 지울까요?	Delete this note?
+블랙박스	Black box
+1분에 한 번 바쁜 프로그램의 이름을 적어, 컴퓨터가 갑자기 꺼져도 마지막에 무엇이 바빴는지 남깁니다. 7일치만, 이 컴퓨터 안에만 있습니다.	Writes down the busiest programs once a minute, so the last ones are known even if the computer dies. Kept for 7 days on this computer only.
+바쁜 프로그램 적어 두기	Write down the busiest programs
+블랙박스를 끌까요? 지금까지 적은 것도 지웁니다.	Turn off the black box? What it has written is deleted too.
+그때 보기: {0}	Look back: {0}
+적어 둔 기록을 때로 모은 것입니다. 기록에 없는 일은 나오지 않습니다.	Collected from what was recorded. What was not recorded is not shown.
+앞뒤 5분	±5 minutes
+앞뒤 15분	±15 minutes
+앞뒤 1시간	±1 hour
+앞뒤 3시간	±3 hours
+목록으로	Back to the list
+앞으로	Earlier
+뒤로	Later
+{0}: 평균 {1}%, 높을 때 {2}%	{0}: {1}% on average, {2}% at most
+바쁘던 프로그램	Busy programs
+있었던 일	What happened
+적힌 것이 없습니다.	Nothing was written down.
+지금 꺼도 될까요?	Is it fine to turn off now?
+사람, 바쁜 CPU · 디스크 · 네트워크, 원격 접속, RackUp 이 하는 일을 살핍니다.	Looks for people, a busy CPU, disk or network, remote sessions, and work RackUp is doing.
+쓰는 낌새가 없습니다. 지금 꺼도 될 것 같습니다.	Nothing seems to be in use. It looks fine to turn off now.
+아직 쓰고 있습니다.	It is still in use.
+알 수 없는 것	Not known
+조용해지면 {0}: 기다리는 중	{0} when quiet: waiting
+최대 절전	Hibernate
+5분 안 쓰면	unused for 5 min
+10분 안 쓰면	unused for 10 min
+30분 안 쓰면	unused for 30 min
+1시간 안 쓰면	unused for 1 hour
+쓰지 않게 되면 저절로 하기. 1분 전에 알리고, 그사이 누가 쓰기 시작하면 다시 기다립니다. 12시간 안에 그런 때가 없으면 하지 않습니다.	Do it once nobody uses the computer. Announced one minute before; if someone returns, it waits again. Given up if that does not happen within 12 hours.
+기다리기	Wait for it
+쓰지 않게 되면 저절로 할까요? 저장하지 않은 문서를 먼저 확인하세요.	Do it once nobody uses the computer? Check for unsaved documents first.
+기다립니다.	Waiting.
+꺼도 되는지 알 수 없습니다.	It cannot be told whether it is fine.

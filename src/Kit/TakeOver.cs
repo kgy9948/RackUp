@@ -145,7 +145,8 @@ namespace NowKit
         {
             string a = Path.Combine(dir, oldName + ".exe"), b = Path.Combine(dir, newName + ".exe");
             if (!File.Exists(b)) return;
-            RunValue(oldName, newName, a, b); Classes(oldName, a, b); Links(a, b);
+            // 시험(가짜 Windows)에서는 진짜 레지스트리 · 바로 가기를 열지도 않음
+            if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("NOWKIT_AUTOSTART_SIM"))) { RunValue(oldName, newName, a, b); Classes(oldName, a, b); Links(a, b); }
             foreach (var f in new[] { a, Path.ChangeExtension(a, ".com"), a + ".config" }) for (int t = 0; t < 20 && File.Exists(f); t++) try { File.Delete(f); } catch (Exception ex) { if (t == 19) Note(Path.GetFileName(f) + ": " + ex.Message); Thread.Sleep(300); }
         }
 

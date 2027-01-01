@@ -59,7 +59,13 @@ public static class LSys
         return new Obj("os", os.GetValueOrDefault("PRETTY_NAME", "Linux"), "osId", os.GetValueOrDefault("ID", "linux"), "ver", os.GetValueOrDefault("VERSION_ID", ""), "build", "", "kernel", "Linux " + S.Read("/proc/sys/kernel/osrelease"), "arch", RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant(), "host", Environment.MachineName, "user", Environment.UserName, "boot", LPower.Boot(), "cpu", name, "cores", cores > 0 ? cores : Environment.ProcessorCount, "threads", Environment.ProcessorCount, "mhz", CpuMhz(), "gpus", gpus, "displays", new List<object>(), "modules", new List<object>(), "slots", 0, "maker", D("sys_vendor"), "model", D("product_name"), "board", (D("board_vendor") + " " + D("board_name")).Trim(), "bios", (D("bios_version") + " " + D("bios_date")).Trim(), "installed", 0, "theme", "dark", "accent", "");
     }
     public static List<Obj> Devices() => S.Try("lspci", "-k").Split('\n').Aggregate(new List<Obj>(), (l, s) => { if (s.Length > 0 && !char.IsWhiteSpace(s[0])) { var m = Regex.Match(s, @"^\S+ ([^:]+): (.+)$"); if (m.Success) l.Add(new Obj("name", m.Groups[2].Value, "class", m.Groups[1].Value, "maker", "", "problem", 0)); } else if (l.Count > 0 && s.Contains("Kernel driver in use:")) l[^1]["driver"] = s[(s.IndexOf(':') + 1)..].Trim(); return l; });
-    public static void Power(string a) => S.Run("systemctl", a switch { "shutdown" => "poweroff", "restart" => "reboot", "sleep" => "suspend", "hibernate" => "hibernate", _ => "lock-sessions" });
+    /// <summary>이 컴퓨터 앞의 사람이 손을 뗀 지 몇 초 (데스크톱이 logind 에 알려 준 값). 앞에 로그인한 사람이 없으면 아주 큰 값, 알 수 없으면 null</summary>
+    public static long? Idle()
+    {
+        var l = S.Try("loginctl", "list-sessions", "--no-legend").Split('\n').Select(x => x.Split(' ', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()).Where(x => x != null && Regex.IsMatch(x, @"^\w{1,20}$")).ToList(); if (!S.Has("loginctl") || !Directory.Exists("/run/systemd/sessions")) return null; long best = long.MaxValue / 4;
+        foreach (var id in l.Take(20)) { var k = S.Kv(S.Try("loginctl", "show-session", id, "-p", "Class", "-p", "Type", "-p", "Remote", "-p", "IdleHint", "-p", "IdleSinceHint", "-p", "Active", "-p", "State"), '='); if (k.GetValueOrDefault("Class") != "user" || k.GetValueOrDefault("Remote") == "yes" || k.GetValueOrDefault("State") == "closing") continue; if (k.GetValueOrDefault("IdleHint") != "yes") { if (k.GetValueOrDefault("Type") is "x11" or "wayland" or "mir") return 0; continue; } if (long.TryParse(k.GetValueOrDefault("IdleSinceHint"), out var us) && us > 0) best = Math.Min(best, Math.Max(0, U.Now - us / 1000000)); } return best;
+    }
+    public static void Power(string a) => S.Run(a == "lock" ? "loginctl" : "systemctl", a switch { "shutdown" => "poweroff", "restart" => "reboot", "sleep" => "suspend", "hibernate" => "hibernate", _ => "lock-sessions" });
 }
 
 public static class LProcs

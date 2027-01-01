@@ -43,12 +43,11 @@ public sealed partial class Care(Host h) : IDisposable
     // ── 저장 ──
     void Load()
     {
-        try { if (!File.Exists(P)) return; var o = Json.ParseObj(File.ReadAllText(P)); _days = Rows(o.List("days")); _acts = Rows(o.List("acts")); _hide = o.Strs("hide").ToHashSet(); _diskDay = _days.LastOrDefault(x => x.Has("disks"))?.Str("d") ?? ""; foreach (var x in Rows(o.List("keep"))) _st[x.Str("id", "")] = Keeping.From(x); }
-        catch (Exception ex) { Log.Write("care: " + ex.Message); try { File.Copy(P, P + ".bad", true); } catch { } }
+        Store.Read(P, t => { var o = Json.ParseObj(t); _st.Clear(); _days = Rows(o.List("days")); _acts = Rows(o.List("acts")); _hide = o.Strs("hide").ToHashSet(); _notes = Rows(o.List("notes")); _diskDay = _days.LastOrDefault(x => x.Has("disks"))?.Str("d") ?? ""; foreach (var x in Rows(o.List("keep"))) _st[x.Str("id", "")] = Keeping.From(x); });
     }
     void Save()
     {
-        if (Demo.On) return; try { string t; lock (_lk) t = Json.Write(new Obj("v", 1, "days", _days, "acts", _acts, "hide", _hide.ToList(), "keep", _st.Select(x => x.Value.ToObj(x.Key)).ToList())); lock (P0) App.WriteAtomic(P, t); } catch (Exception ex) { Log.Write("care: " + ex.Message); }
+        if (Demo.On) return; try { string t; lock (_lk) t = Json.Write(new Obj("v", 1, "days", _days, "acts", _acts, "hide", _hide.ToList(), "notes", _notes, "keep", _st.Select(x => x.Value.ToObj(x.Key)).ToList())); lock (P0) Store.Write(P, t); } catch (Exception ex) { Log.Write("care: " + ex.Message); }
     }
     static readonly object P0 = new();
 
@@ -57,14 +56,14 @@ public sealed partial class Care(Host h) : IDisposable
     public void Start() { if (Demo.On) { Seed(); return; } Load(); }
     public void Look(Obj st)
     {
-        if (Demo.On || h.PLog?.Going is not (null or "sleep")) return; bool keep = Promises().Any(x => x.Bool("on")) && h.Cfg.IsOn("auto"), day = Tick - _dayAt > (Fake != null ? 1000 : 600000); if (!keep && !day || Interlocked.Exchange(ref _busy, 1) == 1) return;
+        if (Demo.On || h.PLog?.Going is not (null or "sleep")) return; if (BoxOn && h.Cfg.IsOn("care")) Box(st); bool keep = Promises().Any(x => x.Bool("on")) && h.Cfg.IsOn("auto"), day = Tick - _dayAt > (Fake != null ? 1000 : 600000); if (!keep && !day || Interlocked.Exchange(ref _busy, 1) == 1) return;
         _ = Task.Run(() => { try { if (day) { _dayAt = Tick; Record(); if (S.Bool("daily") && h.Cfg.IsOn("care")) Daily(); } if (keep) Keep(st); } catch (Exception ex) { Log.Write("care: " + ex.Message); } finally { Volatile.Write(ref _busy, 0); } });
     }
-    public void Dispose() { for (int i = 0; i < 30 && Volatile.Read(ref _busy) == 1; i++) Thread.Sleep(50); }
+    public void Dispose() { for (int i = 0; i < 30 && (Volatile.Read(ref _busy) == 1 || Volatile.Read(ref _boxBusy) == 1); i++) Thread.Sleep(50); }
 
     // ── 설정 ──
-    public static Obj Clean(Obj o) => new("promises", Rows(o.List("promises")).Select(One).Where(x => x?.Str("id", "").Length > 0).DistinctBy(x => x.Str("id")).Take(50).Cast<object>().ToList(), "daily", o.Bool("daily"));
-    void Set(string k, object v) { var o = Clean(S); o[k] = v; h.Cfg.Care = Clean(o); h.Cfg.Save(); h.Fire("care", new Obj("changed", true)); }
+    public static Obj Clean(Obj o) => new("promises", Rows(o.List("promises")).Select(One).Where(x => x?.Str("id", "").Length > 0).DistinctBy(x => x.Str("id")).Take(50).Cast<object>().ToList(), "daily", o.Bool("daily"), "box", o.Bool("box"), "doors", o.Bool("doors"));
+    public void Set(string k, object v) { var o = Clean(S); o[k] = v; h.Cfg.Care = Clean(o); h.Cfg.Save(); h.Fire("care", new Obj("changed", true)); }
 
     // ── 한 일의 기록과 되돌리기 (바로 고침 · 약속이 함께 씀) ──
     List<Obj> _acts = new();
@@ -93,6 +92,7 @@ public sealed partial class Care(Host h) : IDisposable
         if (Promises().Count == 0) h.Cfg.Care = Clean(new Obj("promises", new List<object> { new Obj("id", "room", "name", L.S("C: 는 100 GB 넘게 비워 두기", "Keep 100 GB free on C:"), "on", true, "kind", "disk", "vol", "C:", "gb", 100, "max", 2, "steps", new List<object> { new Obj("do", "scan"), new Obj("do", "notify", "text", "") }), new Obj("id", "cool", "name", L.S("85도를 넘지 않게", "Stay under 85 °C"), "on", true, "kind", "temp", "c", 85, "mins", 5, "max", 2, "steps", new List<object> { new Obj("do", "prog", "name", "blender.exe", "act", "eco.on"), new Obj("do", "notify", "text", "") }), new Obj("id", "print", "name", L.S("인쇄는 늘 되게", "Printing always works"), "on", true, "kind", "svc", "svc", "Spooler", "max", 3, "steps", new List<object> { new Obj("do", "svc", "name", "Spooler", "act", "start") }), new Obj("id", "tidy", "name", L.S("열흘에 한 번은 다시 시작", "Restart every ten days"), "on", false, "kind", "up", "days", 10, "steps", new List<object> { new Obj("do", "notify", "text", "") }) }));
         long n = Now; _st["room"] = new Keeping { Ok = true, Since = n - 60 * 86400, At = n, Val = 214 }; _st["cool"] = new Keeping { Ok = true, Since = n - 9 * 86400, At = n, Val = 58, Broke = { n - 9 * 86400 - 700 } }; _st["print"] = new Keeping { Ok = false, Since = n - 1800, At = n, Val = 0, Rest = n + 1500, Broke = { n - 1800 } };
         _acts.Add(new Obj("id", "demo-a", "t", n - 9 * 86400 - 690, "kind", "promise", "title", L.S("85도를 넘지 않게", "Stay under 85 °C"), "who", L.S("약속", "Promise"), "ok", true, "did", new List<object> { L.S("blender.exe: 절전으로 돌리기 켬", "blender.exe: Efficiency mode on") }, "back", new List<object>()));
+        _notes.Add(new Obj("id", "demo-n1", "t", n - 6 * 86400 + 900, "text", L.S("그래픽 드라이버를 새것으로 바꿈", "Installed a new graphics driver"), "who", "NAMU-PC")); _notes.Add(new Obj("id", "demo-n2", "t", n - 1500, "text", L.S("케이스 먼지를 털고 팬을 다시 꽂음", "Cleaned the case and reseated the fan"), "who", "Galaxy S26"));
         foreach (var (name, days) in new[] { (L.S("드라이버 바꾸기 전", "Before the driver update"), 6), (L.S("어제", "Yesterday"), 1) }) _demoSnaps.Add(DemoSnap(name, days));
     }
 }

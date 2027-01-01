@@ -42,7 +42,7 @@ namespace RackUpApp
         readonly bool _tray; readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(2) }; Action<Obj> _live; int _gen; bool _down; static string K(string s) => I18n.Keep(s ?? "");
         public MainWindow() : base(1080, 740)
         {
-            _tray = Shot.On || Tray.Available; if (Shot.On) Demo.Start(); AddPage("now", "한눈에", "monitor", Now); AddPage("care", "오늘과 바로 고침", "check", Care); AddPage("power", "켜짐과 꺼짐", "power", Power); AddFillPage("services", "서비스", "list", Services); AddPage("access", "다른 기기", "phone", Access); ExtraSettings = More; AddSettingsPage();
+            _tray = Shot.On || Tray.Available; if (Shot.On) { Demo.Start(); Shot.Scenes["moment"] = w => { _at = U.Now - 30000; ((MainWindow)w).ShowPage("care"); return Task.CompletedTask; }; } AddPage("now", "한눈에", "monitor", Now); AddPage("care", "오늘과 바로 고침", "check", Care); AddPage("power", "켜짐과 꺼짐", "power", Power); AddFillPage("services", "서비스", "list", Services); AddPage("access", "다른 기기", "phone", Access); ExtraSettings = More; AddSettingsPage();
             _tick.Tick += async (s, e) => { if (!Seen || Page != "now") { _tick.Stop(); return; } await Sample(); }; if (Shot.On) return; HostLink.Changed += () => Dispatcher.UIThread.Post(() => { if (Seen && !_down) RefreshPage(); }); HostLink.Event += (ev, d) => Dispatcher.UIThread.Post(() => OnEvent(ev, d)); HostLink.Start();
             Closing += (s, e) => { if (e.Cancel || HideOnClose && e.CloseReason is WindowCloseReason.WindowClosing) return; if (!_down) { _down = true; HostLink.Stop(); } };
         }
@@ -55,7 +55,7 @@ namespace RackUpApp
         {
             if (ev == "pair" && d.Str("state") == "wait") { if (!Seen && Kit.GetBool("notify.pair", true)) _ = Task.Run(() => Notify.Send(K(I18n.T("새 기기가 연결하려고 합니다")), K(d.Str("name") + " · " + I18n.F("확인 번호 {0}", d.Str("match"))))); if (Page != "access") ShowPage("access"); else RefreshPage(); }
             else if (ev == "alert" && !Seen && Kit.GetBool("notify.alert", true) && d.Str("level") is "warn" or "bad") _ = Task.Run(() => Notify.Send(K(d.Str("title")), K(d.Str("text") ?? d.Str("msg") ?? "")));
-            else if (ev is "login" or "session" or "host" && Page == "access" && Seen) RefreshPage(); else if (ev == "helper" && Seen) RefreshPage(); else if (ev == "care" && Page == "care" && Seen) RefreshPage();
+            else if (ev is "login" or "session" or "host" && Page == "access" && Seen) RefreshPage(); else if (ev == "helper" && Seen) RefreshPage(); else if (ev == "care" && Page == "care" && Seen || ev == "power" && Page == "power" && Seen) RefreshPage();
         }
         static TextBlock Raw(string s, bool sub = false) { var t = L.Text("", sub); t.Text = s ?? ""; return t; } static TextBlock Bold(string s, double size = 0) { var t = L.Bold(""); t.Text = s; if (size > 0) t.FontSize = size; return t; }
         /// <summary>답이 오면 채움. 그사이 다른 화면으로 갔으면 버림</summary>
@@ -107,9 +107,9 @@ namespace RackUpApp
         // ───────────── 오늘 · 바로 고침 ─────────────
         void Care(StackPanel f)
         {
-            Header(f, "오늘과 바로 고침", "확실한 것만 말하고, 적힌 그대로만 하고, 되돌릴 수 있습니다."); Load(f, async () =>
+            if (_at > 0) { Then(f); return; } Header(f, "오늘과 바로 고침", "확실한 것만 말하고, 적힌 그대로만 하고, 되돌릴 수 있습니다."); Load(f, async () =>
             {
-                int g = _gen; var t = await HostLink.Get("care.today"); var x = await HostLink.Get("fix.list"); if (g != _gen) return; var c = new TCard("오늘의 컴퓨터"); c.Full(Bold(t.Str("head") ?? "")); foreach (var l in HostLink.Rows(t["lines"])) { var r = Raw(l.Str("text")); r.Foreground = l.Str("level") switch { "bad" => T.Danger, "warn" => T.Warn, _ => T.Text }; c.Full(r); } f.Children.Add(c);
+                int g = _gen; var t = await HostLink.Get("care.today"); var x = await HostLink.Get("fix.list"); var mo = await HostLink.Get("moment.list"); if (g != _gen) return; var c = new TCard("오늘의 컴퓨터"); c.Full(Bold(t.Str("head") ?? "")); foreach (var l in HostLink.Rows(t["lines"])) { var r = Raw(l.Str("text")); r.Foreground = l.Str("level") switch { "bad" => T.Danger, "warn" => T.Warn, _ => T.Text }; c.Full(r); } f.Children.Add(c);
                 var items = HostLink.Rows(x["items"]); if (items.Count == 0) f.Children.Add(new TCard("바로 고침").Full(L.Text(x.Bool("reading") ? "살펴보는 중입니다…" : "고칠 것이 없습니다.", true)));
                 foreach (var i in items)
                 {
@@ -117,6 +117,28 @@ namespace RackUpApp
                     k.Full(L.Row(i.Str("page") != null ? new TButton("자세히 (웹 페이지)", BtnKind.Normal, "external", () => _ = OpenWeb()) : new TButton("적힌 대로 하기", BtnKind.Primary, "check", async () => { if (await Do("fix.do", "했습니다.", "id", i["id"], "seen", i["seen"])) RefreshPage(); }), new TButton("이대로 두기", BtnKind.Ghost, null, async () => { await Do("fix.hide", null, "id", i["id"], "on", true); RefreshPage(); }))); f.Children.Add(k);
                 }
                 var log = HostLink.Rows(x["log"]).Where(z => z.Bool("undo")).Take(5).ToList(); if (log.Count > 0) { var k = new TCard("한 일"); foreach (var a in log) k.Full(L.Split(Raw(When(a.Long("t")) + "   " + string.Join(" · ", a.Strs("did"))), new TButton("되돌리기", BtnKind.Normal, "back", async () => { if (await Do("fix.undo", "되돌렸습니다.", "id", a["id"])) RefreshPage(); }))); f.Children.Add(k); }
+                Moments(f, mo);
+            });
+        }
+        // ───────────── 그때 보기 ─────────────
+        long _at; int _mins = 15; void Go(long at) { _at = at; if (Page == "care") RefreshPage(); else ShowPage("care"); }
+        /// <summary>눈에 띄는 때 · 메모 · 블랙박스</summary>
+        void Moments(StackPanel f, Obj o)
+        {
+            var c = new TCard("그때 보기", "컴퓨터가 꺼졌거나 느렸던 때를 고르면, 그 앞뒤에 있었던 일을 한곳에 모아 보여 줍니다."); var l = HostLink.Rows(o["items"]).Take(8).ToList(); if (l.Count == 0) c.Full(L.Text("지난 30일에 눈에 띄는 때가 없습니다.", true)); foreach (var x in l) { var r = Raw(When(x.Long("t")) + "   " + x.Str("text")); r.Foreground = x.Str("level") == "bad" ? T.Danger : T.Text; c.Full(L.Split(r, new TButton("보기", BtnKind.Normal, null, () => Go(x.Long("t"))))); }
+            var at = new TInput(190, "2027-01-02 14:30"); c.Full(L.Row(at, new TButton("이때 보기", BtnKind.Normal, "search", () => { if (DateTime.TryParse(at.Text, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var d) && U.Unix(d) is var v && v <= U.Now && v > U.Now - 366 * 86400L) Go(v); else Toast("날과 시각을 2027-01-02 14:30 처럼 적으세요."); }))); f.Children.Add(c);
+            var n = new TCard("메모", "부품을 바꾸거나 무엇을 설치한 날을 적어 두면, 나중에 그때와 견주기 쉽습니다."); var ti = new TInput(360, "예: 램을 바꿈"); n.Full(L.Row(ti, new TButton("적기", BtnKind.Normal, "edit", async () => { if ((ti.Text ?? "").Trim().Length > 0 && await Do("note.add", "적었습니다.", "text", ti.Text)) RefreshPage(); }))); foreach (var x in HostLink.Rows(o["notes"]).Take(8)) n.Full(L.Split(Raw(When(x.Long("t")) + "   " + x.Str("text")), L.Row(new TButton("그때", BtnKind.Ghost, null, () => Go(x.Long("t"))), new TButton("지우기", BtnKind.Ghost, null, async () => { if (await Dialogs.Confirm(this, "이 메모를 지울까요?", "지우기") && await Do("note.del", null, "id", x["id"])) RefreshPage(); })))); f.Children.Add(n);
+            bool on = o.Bool("box"); var b = new TCard("블랙박스", "1분에 한 번 바쁜 프로그램의 이름을 적어, 컴퓨터가 갑자기 꺼져도 마지막에 무엇이 바빴는지 남깁니다. 7일치만, 이 컴퓨터 안에만 있습니다."); var sw = new TCheck("바쁜 프로그램 적어 두기") { Checked = on }; sw.CheckedChanged += async (s, e) => { if (sw.Checked == on) return; if (!sw.Checked && !await Dialogs.Confirm(this, "블랙박스를 끌까요? 지금까지 적은 것도 지웁니다.", "끄기")) { sw.Checked = true; return; } if (await Do("care.box", null, "on", sw.Checked)) on = sw.Checked; else sw.Checked = on; }; f.Children.Add(b.Full(sw));
+        }
+        void Then(StackPanel f)
+        {
+            long at = _at; Header(f, I18n.F("그때 보기: {0}", When(at)), "적어 둔 기록을 때로 모은 것입니다. 기록에 없는 일은 나오지 않습니다."); var w = new TCombo(140, "앞뒤 5분", "앞뒤 15분", "앞뒤 1시간", "앞뒤 3시간") { SelectedIndex = Math.Max(0, Array.IndexOf(new[] { 5, 15, 60, 180 }, _mins)) }; w.SelectionChanged += (s, e) => { int m = new[] { 5, 15, 60, 180 }[Math.Max(0, w.SelectedIndex)]; if (m != _mins) { _mins = m; RefreshPage(); } };
+            f.Children.Add(L.Row(new TButton("목록으로", BtnKind.Normal, "back", () => Go(0)), new TButton("앞으로", BtnKind.Normal, null, () => Go(at - _mins * 60)), new TButton("뒤로", BtnKind.Normal, null, () => Go(Math.Min(U.Now, at + _mins * 60))), w)); Load(f, async () =>
+            {
+                int g = _gen; var o = await HostLink.Get("moment.get", "t", at, "mins", _mins); if (g != _gen) return; var c = new TCard(); var hd = Bold(o.Str("head"), 17); if (o.Str("level") == "bad") hd.Foreground = T.Danger; c.Full(hd); if (o.Str("before") is { Length: > 0 } bf) c.Full(Raw(bf));
+                var pt = (o["points"] as System.Collections.IEnumerable)?.Cast<object>().Select(x => (x as System.Collections.IEnumerable)?.Cast<object>().ToList()).Where(x => x?.Count >= 6).ToList() ?? new(); if (pt.Count > 1) foreach (var (i, n) in new[] { (1, "CPU"), (2, I18n.T("메모리")) }) { var v = pt.Select(x => x[i] == null ? (double?)null : Convert.ToDouble(x[i])).ToList(); var sp = new Spark(); sp.Set(v); c.Full(Raw(I18n.F("{0}: 평균 {1}%, 높을 때 {2}%", n, Math.Round(v.Average() ?? 0), Math.Round(v.Max() ?? 0)), true), sp); }
+                var busy = HostLink.Rows(o["busy"]); if (busy.Count > 0) c.Full(Raw(I18n.T("바쁘던 프로그램") + ": " + string.Join(", ", busy.Select(x => x.Str("name") + " " + x.Num("cpu").ToString("0") + "%")))); f.Children.Add(c);
+                var l = new TCard("있었던 일"); var rows = HostLink.Rows(o["lines"]).Where(x => x.Str("kind") != "who").ToList(); if (rows.Count == 0) l.Full(L.Text("적힌 것이 없습니다.", true)); foreach (var x in rows.Take(80)) { var r = Raw(DateTimeOffset.FromUnixTimeSeconds(x.Long("t")).LocalDateTime.ToString("HH:mm") + "   " + x.Str("text") + (x.Str("sub") is { Length: > 0 } s ? "  ·  " + s : "")); r.Foreground = x.Str("level") switch { "bad" => T.Danger, "warn" => T.Warn, _ => T.Text }; l.Full(r); } f.Children.Add(l); foreach (var m in o.Strs("missing")) f.Children.Add(L.Text(K(m), true));
             });
         }
         static string When(long t) => t <= 0 ? "-" : DateTimeOffset.FromUnixTimeSeconds(t).LocalDateTime.ToString("MM-dd HH:mm");
@@ -128,6 +150,9 @@ namespace RackUpApp
             {
                 int g = _gen; var o = await HostLink.Get("power.log", "days", 30); if (g != _gen) return; string P(string k) => o[k] == null ? I18n.T("모름") : Convert.ToDouble(o[k]).ToString("0.#") + "%"; f.Children.Add(new TCard("요약").Row("켜진 때", Raw(When(o.Long("boot")) + "  ·  " + U.Dur(o.Long("now") - o.Long("boot")))).Row("7일 동안 켜져 있던 시간", Raw(P("up"))).Row("30일 동안 켜져 있던 시간", Raw(P("up30"))).Row("갑자기 꺼진 횟수 (30일)", Raw(o.Int("lost30").ToString())));
                 if (o.Str("source") == "beat") f.Children.Add(L.Note("시스템 기록(journal · wtmp)을 읽지 못해 RackUp 이 켜져 있던 때만으로 만들었습니다.", true)); var l = new TList { Height = 380, EmptyText = "아직 기록이 없습니다." }; l.Col("언제", 165).Col("무엇", 500); l.SetRows(HostLink.Rows(o["entries"]).Select(e => new TRow(e, DateTimeOffset.FromUnixTimeSeconds(e.Long("t")).LocalDateTime.ToString("yyyy-MM-dd HH:mm"), K(e.Str("text"))) { Fore = e.Str("kind") == "lost" ? T.Danger : null }.K(e.Long("t"), e.Str("text")))); f.Children.Add(new TCard("기록").Full(l));
+                var st = await HostLink.Get("power.state"); var rd = await HostLink.Get("power.ready"); if (g != _gen) return; var qc = new TCard("지금 꺼도 될까요?", "사람, 바쁜 CPU · 디스크 · 네트워크, 원격 접속, RackUp 이 하는 일을 살핍니다."); qc.Full(Bold(I18n.T(rd.Bool("ok") ? "쓰는 낌새가 없습니다. 지금 꺼도 될 것 같습니다." : HostLink.Rows(rd["busy"]).Count > 0 ? "아직 쓰고 있습니다." : "꺼도 되는지 알 수 없습니다."))); foreach (var b in HostLink.Rows(rd["busy"])) qc.Full(Raw("· " + b.Str("text"))); if (rd.Strs("unknown").Count > 0) qc.Full(Raw(I18n.T("알 수 없는 것") + ": " + string.Join(" · ", rd.Strs("unknown")), true));
+                if (st.Sub("quiet") is { } q) qc.Full(L.Row(Raw(I18n.F("조용해지면 {0}: 기다리는 중", I18n.T(q.Str("act") switch { "restart" => "다시 시작", "sleep" => "절전", "hibernate" => "최대 절전", _ => "끄기" }))), new TButton("취소", BtnKind.Normal, "close", async () => { await Do("power.cancel", "취소했습니다."); RefreshPage(); })));
+                else { var qa = new TCombo(130, "끄기", "다시 시작", "절전"); qa.SelectedIndex = 0; var qm = new TCombo(190, "5분 안 쓰면", "10분 안 쓰면", "30분 안 쓰면", "1시간 안 쓰면"); qm.SelectedIndex = 1; qc.Full(L.Text("쓰지 않게 되면 저절로 하기. 1분 전에 알리고, 그사이 누가 쓰기 시작하면 다시 기다립니다. 12시간 안에 그런 때가 없으면 하지 않습니다.", true), L.Row(qa, qm, new TButton("기다리기", BtnKind.Normal, "power", async () => { if (await Dialogs.Confirm(this, "쓰지 않게 되면 저절로 할까요? 저장하지 않은 문서를 먼저 확인하세요.", "기다리기") && await Do("power.quiet", "기다립니다.", "act", new[] { "shutdown", "restart", "sleep" }[qa.SelectedIndex], "mins", new[] { 5, 10, 30, 60 }[qm.SelectedIndex], "hours", 12)) RefreshPage(); }))); } f.Children.Add(qc);
                 var pw = new TCard("전원", "30초 뒤에 하고, 그동안 취소할 수 있습니다. 저장하지 않은 문서를 먼저 확인하세요."); TButton B(string text, string act, string ic) => new(text, BtnKind.Normal, ic, async () => { if (await Dialogs.Confirm(this, I18n.F("{0}: 30초 뒤에 할까요?", I18n.T(text)), text) && await Do("power.do", null, "act", act, "secs", 30)) Banner(I18n.F("{0}: 30초 뒤에 합니다.", I18n.T(text)), ("취소", async () => { Banner(null); await Do("power.cancel", "취소했습니다."); }, true)); }); f.Children.Add(pw.Full(L.Row(B("절전", "sleep", "moon"), B("다시 시작", "restart", "refresh"), B("끄기", "shutdown", "power"))));
             });
         }

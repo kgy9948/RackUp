@@ -21,6 +21,7 @@ public static partial class Ops
         Add("care.today", "care", V, (c, a) => c.H.Care.Today(c, Math.Clamp(a.Int("back"), 0, 6)), quiet: true); Add("care.log", "care", V, (c, a) => c.H.Care.Acts(c, Math.Clamp(a.Int("max", 50), 1, 200)), quiet: true);
         Add("fix.list", "care", V, (c, a) => c.H.Care.Fixes(c), quiet: true); Add("fix.do", "care", O, (c, a) => c.H.Care.Fix(c, a), danger: true); Add("fix.undo", "care", O, (c, a) => c.H.Care.Undo(c, a), danger: true); Add("fix.hide", "care", O, (c, a) => c.H.Care.Hide(a));
         Add("snap.list", "care", V, (c, a) => c.H.Care.SnapList(c), quiet: true); Add("snap.take", "care", O, (c, a) => c.H.Care.SnapTake(c, a)); Add("snap.diff", "care", O, (c, a) => c.H.Care.SnapDiff(c, a), quiet: true); Add("snap.del", "care", O, (c, a) => c.H.Care.SnapDel(a), danger: true); Add("snap.daily", "care", A, (c, a) => c.H.Care.SnapAuto(c, a));
+        Add("moment.list", "care", V, (c, a) => c.H.Care.Moments(c), quiet: true); Add("moment.get", "care", V, (c, a) => c.H.Care.Moment(c, a.Long("t"), Math.Clamp(a.Int("mins", 15), 5, 180)), quiet: true); Add("note.add", "care", O, (c, a) => c.H.Care.NoteAdd(c, a), quiet: true); Add("note.del", "care", O, (c, a) => c.H.Care.NoteDel(Need(a, "id"))); Add("care.box", "care", A, (c, a) => c.H.Care.BoxSet(c, a));
         Add("care.forecast", "care", V, (c, a) => c.H.Care.Forecast(c), quiet: true);
         // ── 프로세스 ──
         Add("proc.list", "process", V, (c, a) => c.H.Col.Procs());
@@ -79,6 +80,8 @@ public static partial class Ops
         Add("net.flush", "network", O, (c, a) => W ? WNet.FlushDns() : LNet.FlushDns());
         Add("net.dns", "network", A, (c, a) => W ? WNet.SetDns(Need(a, "id"), a.Strs("servers").Take(4).ToList()) : LNet.SetDns(Need(a, "id"), a.Strs("servers").Take(4).ToList()), danger: true, elevate: true);
         Add("net.nic", "network", A, (c, a) => W ? WNet.SetNic(Need(a, "id"), a.Bool("on"), a.Str("_via") ?? c.Via) : LNet.SetNic(Need(a, "id"), a.Bool("on"), a.Str("_via") ?? c.Via), danger: true, elevate: true);
+        Add("door.list", "network", V, (c, a) => c.H.Doors.List(c), quiet: true); Add("door.ok", "network", O, (c, a) => c.H.Doors.Ok(a)); Add("door.watch", "network", A, (c, a) => c.H.Doors.Watch(a));
+        Add("spot.list", "network", V, (c, a) => c.H.Spots.List(), quiet: true); Add("spot.check", "network", O, (c, a) => c.H.Spots.Check(Need(a, "id")), quiet: true); Add("spot.set", "network", A, (c, a) => c.H.Spots.Set(a)); Add("spot.del", "network", A, (c, a) => c.H.Spots.Del(Need(a, "id")));
         Add("net.wifi", "network", V, (c, a) => W ? WNet.Wifi(a.Bool("scan")) : LNet.Wifi(a.Bool("scan")));
         Add("net.ping", "network", O, (c, a) => NetTools.Ping(Need(a, "host", 253), Math.Clamp(a.Int("count", 4), 1, 20)), quiet: true); Add("net.trace", "network", O, (c, a) => NetTools.Trace(Need(a, "host", 253)), quiet: true); Add("net.lookup", "network", O, (c, a) => NetTools.Lookup(Need(a, "host", 253)), quiet: true);
         Add("net.wol", "network", O, (c, a) => NetTools.Wake(Need(a, "mac", 20))); Add("net.scan", "network", O, (c, a) => NetTools.Neighbours(), quiet: true);
@@ -106,13 +109,14 @@ public static partial class Ops
         Add("hw.devices", "hardware", V, (c, a) => (W ? WHw.Devices(true) : LSys.Devices()).Select(x => { x.Remove("hwid"); return x; }).ToList());
         // ── 전원 ──
         Add("power.do", "power", O, (c, a) => c.H.Power.Do(Need(a, "act"), Math.Clamp(a.Int("secs", 30), 0, 86400), a.Bool("force"), c.Who), danger: true); Add("power.cancel", "power", O, (c, a) => c.H.Power.Cancel()); Add("power.state", "power", V, (c, a) => c.H.Power.State());
+        Add("power.ready", "power", O, (c, a) => c.H.Power.Ready(), quiet: true); Add("power.quiet", "power", O, (c, a) => c.H.Power.Quiet(c, a), danger: true);
         // ── 파일 ──
         Add("file.list", "file", V, (c, a) => c.H.Files.List(a.Str("path")), files: true); Add("file.text", "file", V, (c, a) => c.H.Files.Text(Need(a, "path", 2000)), files: true);
         Add("file.save", "file", O, (c, a) => c.H.Files.SaveText(Need(a, "path", 2000), a.Str("text"), a.Long("time"), a.Str("ver"), a.Bool("utf8")), files: true); Add("file.mkdir", "file", O, (c, a) => c.H.Files.MkDir(Need(a, "path", 2000), a.Str("name")), files: true);
         Add("file.rename", "file", O, (c, a) => c.H.Files.Rename(Need(a, "path", 2000), a.Str("name")), files: true); Add("file.delete", "file", O, (c, a) => c.H.Files.Delete(a.Strs("paths"), a.Bool("forever")), danger: true, files: true);
         Add("file.paste", "file", O, (c, a) => c.H.Files.Paste(a.Strs("from"), Need(a, "to", 2000), a.Bool("move")), files: true);
         // ── 알림 · 기록 ──
-        Add("alert.get", "alert", O, (c, a) => c.H.Alerts.Settings(), quiet: true); Add("alert.set", "alert", A, (c, a) => c.H.Alerts.Set(a)); Add("alert.test", "alert", A, (c, a) => c.H.Alerts.Test()); Add("alert.list", "alert", V, (c, a) => c.H.Alerts.Recent());
+        Add("alert.get", "alert", O, (c, a) => c.H.Alerts.Settings(), quiet: true); Add("alert.set", "alert", A, (c, a) => c.H.Alerts.Set(a)); Add("alert.pause", "alert", O, (c, a) => c.H.Alerts.Pause(c, a)); Add("alert.test", "alert", A, (c, a) => c.H.Alerts.Test()); Add("alert.list", "alert", V, (c, a) => c.H.Alerts.Recent());
         Add("log.audit", "log", A, (c, a) => new Obj("items", c.H.Audit.Read(Math.Clamp(a.Int("max", 300), 1, 2000), a.Str("find")), "broken", c.H.Audit.Verify()), quiet: true); Add("log.app", "log", A, (c, a) => Log.Tail(Math.Clamp(a.Int("max", 300), 1, 2000)), quiet: true);
         // ── 다른 Now 앱 (다루기는 '앱' 권한이 따로 있어야 함: Now/Apps.cs 의 May) ──
         Add("now.list", "now", V, (c, a) => c.H.Now.List(c, a), quiet: true); Add("now.icons", "now", V, (c, a) => { var o = new Obj(); foreach (var id in NowSpec.All.Keys) if (NowSpec.Icon(id) is { } i) o[id] = i; return o; }, quiet: true); Add("now.events", "now", V, (c, a) => c.H.Now.Events(Math.Clamp(a.Int("days", 14), 1, 366), a.Str("id"), Math.Clamp(a.Int("max", 200), 1, 1000)), quiet: true);

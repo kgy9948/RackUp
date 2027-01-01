@@ -70,7 +70,7 @@ public static partial class Ops
         => _all[name] = new Op { Name = name, Module = module, Role = role, Run = run, Danger = danger, Elevate = elevate || prefer, Prefer = prefer, LocalOnly = local, Files = files, Quiet = quiet };
 
     /// <summary>설정을 읽고 고쳐 다시 적는 일: 한 번에 하나씩</summary>
-    static readonly HashSet<string> Edits = new() { "host.set", "host.module", "host.ui", "dev.set", "dev.del", "acc.set", "acc.del", "acc.totp", "alert.set", "scene.set", "scene.del", "rule.set", "rule.del", "rule.on", "promise.set", "promise.del", "promise.on", "snap.daily", "prog.set", "prog.watch", "prog.keep", "mem.set", "mem.tune", "now.set", "cfg.import" };
+    static readonly HashSet<string> Edits = new() { "host.set", "host.module", "host.ui", "dev.set", "dev.del", "acc.set", "acc.del", "acc.totp", "alert.set", "scene.set", "scene.del", "rule.set", "rule.del", "rule.on", "promise.set", "promise.del", "promise.on", "snap.daily", "care.box", "door.watch", "spot.set", "spot.del", "alert.pause", "prog.set", "prog.watch", "prog.keep", "mem.set", "mem.tune", "now.set", "cfg.import" };
     static readonly HashSet<string> Command = new() { "proc.start", "task.new" };
     /// <summary>모든 길(웹 · 파이프 · 명령줄)이 지나는 한곳</summary>
     public static object Invoke(Ctx c, string name, Obj a)

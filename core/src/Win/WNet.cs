@@ -157,6 +157,38 @@ public static unsafe class WNet
         }
         return (null, null);
     }
+    /// <summary>들어오는 규칙을 읽어 두고, 프로그램 · 포트마다 지금 이어진 네트워크에서 닿는지 어림함. 규칙을 바꾸지 않음</summary>
+    public sealed class Walls
+    {
+        sealed record Rule(bool Allow, int Proto, List<(int a, int b)> Ports, HashSet<string> Prof, string App, string Svc, bool Near, bool Part); readonly List<Rule> _r = new(); List<(string name, int cat)> _n; Func<int, bool> _on, _free;
+        static Rule Read(string s)
+        {
+            var f = s.Split('|'); if (!f.Contains("Active=TRUE") || !f.Contains("Dir=In") || f.Any(x => x.StartsWith("AppPkgId=")) && !f.Any(x => x.StartsWith("App="))) return null; string G(string k) => f.FirstOrDefault(x => x.StartsWith(k + "="))?[(k.Length + 1)..]; List<(int, int)> ports = null;
+            foreach (var x in f.Where(x => x.StartsWith("LPort"))) { ports ??= new(); var v = x[(x.IndexOf('=') + 1)..]; if (v == "RPC") ports.Add((49152, 65535)); else if (v == "RPC-EPMap") ports.Add((135, 135)); else { var q = v.Split('-'); if (int.TryParse(q[0], out var a)) ports.Add((a, q.Length > 1 && int.TryParse(q[1], out var b) ? b : a)); } }
+            var ra = f.Where(x => x.StartsWith("RA4=") || x.StartsWith("RA6=")).Select(x => x[4..]).ToList(); var pf = f.Where(x => x.StartsWith("Profile=")).Select(x => x[8..]).ToHashSet(); var app = G("App"); bool near = ra.Count > 0 && ra.All(x => x is "LocalSubnet" or "fe80::/64");
+            return new(G("Action") != "Block", int.TryParse(G("Protocol"), out var p) ? p : -1, ports, pf.Count == 0 ? null : pf, app == null ? null : Environment.ExpandEnvironmentVariables(app), G("Svc"), near, ra.Count > 0 && !near || f.Any(x => x.StartsWith("LA4=") || x.StartsWith("LA6=") || x.StartsWith("RPort") || x.StartsWith("IF=") || x.StartsWith("IFType=") || x.StartsWith("LUAuth=") || x.StartsWith("RMauth=") || x.StartsWith("RUAuth=") || x.StartsWith("Security=")));
+        }
+        public static Walls Load()
+        {
+            var w = new Walls { _n = Networks() }; foreach (var k in new[] { Fw + @"\FirewallRules", @"SOFTWARE\Policies\Microsoft\WindowsFirewall\FirewallRules" }) { using var rk = Registry.LocalMachine.OpenSubKey(k); foreach (var n in rk?.GetValueNames() ?? []) if (rk.GetValue(n) is string s && Read(s) is { } r) w._r.Add(r); }
+            static int V(int c, string name, int def) { using var p = Registry.LocalMachine.OpenSubKey(Fw + @"\" + (c == 0 ? "PublicProfile" : c == 2 ? "DomainProfile" : "StandardProfile")); return Convert.ToInt32(p?.GetValue(name) ?? def); } w._on = c => V(c, "EnableFirewall", 0) == 1; w._free = c => V(c, "DefaultInboundAction", 1) == 0; return w;
+        }
+        public static Walls From(Obj o) { var w = new Walls { _n = (o.List("nets") ?? new()).OfType<Obj>().Select(x => (x.Str("name"), x.Int("cat"))).ToList(), _on = c => o.Strs("on").Contains(c.ToString()), _free = _ => false }; foreach (var s in o.Strs("rules")) if (Read(s) is { } r) w._r.Add(r); return w; }
+        /// <summary>off 방화벽 꺼짐 · open 닿음 · near 같은 네트워크에서만 · some 정해 둔 곳에서만 · blocked 막힘 · null 모름</summary>
+        public string Reach(string exe, int port, bool tcp, List<string> svcs)
+        {
+            if (_n.Count == 0) return null; int best = 0; foreach (var (_, c) in _n)
+            {
+                if (!_on(c)) { best = 4; continue; } var pf = c == 0 ? "Public" : c == 2 ? "Domain" : "Private"; int here = _free(c) ? 3 : 0; bool stop = false; foreach (var r in _r)
+                {
+                    if (r.Proto != -1 && r.Proto != (tcp ? 6 : 17) || r.Prof != null && !r.Prof.Contains(pf) || r.Ports != null && !r.Ports.Any(q => port >= q.a && port <= q.b) || r.App != null && !r.App.Equals(exe ?? "", StringComparison.OrdinalIgnoreCase)) continue; bool part = r.Part;
+                    if (!string.IsNullOrEmpty(r.Svc)) { if (r.Svc != "*" && svcs != null && !svcs.Contains(r.Svc, StringComparer.OrdinalIgnoreCase)) continue; if (svcs == null) part = true; } if (!r.Allow) { if (!part && !r.Near) stop = true; continue; } here = Math.Max(here, part ? 1 : r.Near ? 2 : 3);
+                }
+                best = Math.Max(best, stop ? 0 : here);
+            }
+            return best switch { 4 => "off", 3 => "open", 2 => "near", 1 => "some", _ => "blocked" };
+        }
+    }
     [DllImport("ole32.dll")] static extern int CoInitializeEx(IntPtr r, int f); [DllImport("ole32.dll")] static extern int CoCreateInstance(in Guid c, IntPtr o, int ctx, in Guid i, out IntPtr p);
     /// <summary>지금 이어져 있는 네트워크와 종류 (0 공용 · 1 개인 · 2 도메인)</summary>
     static List<(string name, int cat)> Networks()

@@ -32,14 +32,14 @@ import java.util.Calendar
 /** 달력의 날은 PC 의 자정에서 시작함. 휴대폰의 시간대가 달라도 같은 날로 읽히게 한낮(+12시간)으로 셈 */
 private const val NOON = 43200L
 /** PC 의 웹 화면 이름 → 이 앱의 쪽. 없으면 빈칸 */
-fun pageOf(web: String) = when (web.substringBefore('/')) { "storage" -> "disk"; "power" -> "power"; "process" -> "prog"; "now" -> "now"; "auto" -> "auto"; "memory" -> "mem"; "service" -> "svc"; else -> "" }
+fun pageOf(web: String) = when (web.substringBefore('/')) { "storage" -> "disk"; "power" -> "power"; "process" -> "prog"; "now" -> "now"; "auto" -> "auto"; "memory" -> "mem"; "service" -> "svc"; "network" -> "net"; else -> "" }
 
 @Composable
 fun CarePage(p: Pc, back: (() -> Unit)?) {
-    var tab by rememberSaveable { mutableStateOf("today") }; var labs by remember(p) { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableStateOf("today") }; LaunchedEffect(Ui.moment) { if (Ui.moment > 0) tab = "moment" }; var labs by remember(p) { mutableStateOf(false) }
     NowPage(t("돌보기", "Care"), p.name, back) {
-        NowChips(listOfNotNull("today" to t("오늘의 PC", "Today"), "fix" to t("바로 고침", "Quick fixes"), "snap" to t("전후 비교", "Before and after"), if (labs) "ahead" to t("고장 예보", "Early signs") else null), tab) { tab = it }
-        when (tab) { "fix" -> Fixes(p); "snap" -> Snaps(p); "ahead" -> Ahead(p); else -> Today(p, { tab = "fix" }) { labs = it } }
+        NowChips(listOfNotNull("today" to t("오늘의 PC", "Today"), "fix" to t("바로 고침", "Quick fixes"), if (p.since("0.11.0")) "moment" to t("그때 보기", "Look back") else null, "snap" to t("전후 비교", "Before and after"), if (labs) "ahead" to t("고장 예보", "Early signs") else null), tab) { tab = it }
+        when (tab) { "fix" -> Fixes(p); "moment" -> Moments(p); "snap" -> Snaps(p); "ahead" -> Ahead(p); else -> Today(p, { tab = "fix" }) { labs = it } }
     }
 }
 
@@ -50,7 +50,7 @@ private fun Today(p: Pc, fix: () -> Unit, labs: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) { IconBtn(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, t("하루 전", "Day before"), ago < 6) { ago++ }; Body(s.value?.long("t")?.takeIf { it > 0 }?.let { Fmt.day(it - ago * 86400L) } ?: "", bold = true); IconBtn(Icons.AutoMirrored.Outlined.KeyboardArrowRight, t("하루 뒤", "Day after"), ago > 0) { ago-- } }
     Loaded(s) { o -> LaunchedEffect(o) { labs(o.yes("forecast")) }; NowSection {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) { Dot(levelColor(o.str("level"))); Text(o.str("head"), color = LocalLook.current.text, fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.Bold) }
-        o.objs("lines").forEach { x -> val to = pageOf(x.str("page")); val f: (() -> Unit)? = if (x.str("page") == "care/fix") fix else if (to.isNotEmpty() && pages(p).any { it.id == to }) ({ Ui.page = to }) else null
+        o.objs("lines").forEach { x -> val to = pageOf(x.str("page")); val f: (() -> Unit)? = if (x.str("page") == "care/fix") fix else if (x.str("page").startsWith("care/moment/") && p.since("0.11.0")) ({ Ui.moment = x.str("page").substringAfterLast('/').toLongOrNull() ?: 0 }) else if (to.isNotEmpty() && pages(p).any { it.id == to }) ({ Ui.page = to }) else null
             Row(Modifier.fillMaxWidth().clip(LocalLook.current.btn).then(if (f != null) Modifier.clickable(onClick = f) else Modifier).heightIn(min = 44.dp).padding(vertical = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Dot(levelColor(x.str("level"))); Body(x.str("text"), Modifier.weight(1f)); if (f != null) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = LocalLook.current.sub) } }
     } }
 }

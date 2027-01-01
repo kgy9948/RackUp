@@ -21,7 +21,11 @@ RackUp 은 PC 를 멀리서 관리하는 프로그램이라, 뚫리면 PC 를 �
 | **훔친 세션** | 네트워크 종류가 바뀌면 안 통함. 가만히 두면 30분, 길어도 12시간. 목록에서 끊기 · 모두 끊기. 기기 토큰은 해시만 저장 |
 | **원격 관리자 권한을 얻은 공격자** | 자기에게 없는 권한을 가진 계정의 암호나 일회용 코드는 바꿀 수 없음. 명령 실행(터미널 · 새 프로그램 · 새 예약 작업)은 역할과 다른 별도 허락이고 PC 앞에서만 줌. 연결 · 인증 규칙 · 허용 폴더 · 꺼 둔 기능 다시 켜기도 PC 앞에서만. 밖에서는 위험한 일마다 암호를 다시 물음(계정이 있을 때). Windows 핵심 프로세스 · 서비스는 거절 |
 | **폴더 빠져나가기** | 절대 경로를 받지 않음. `..` · `:` · 장치 이름 · 끝의 점 거절, 링크가 밖을 가리키면 거절, 연 파일의 실제 위치를 다시 확인 |
-| **RackUp 자신의 파일** | 드라이브 전체를 허용했어도 RackUp 의 설정 폴더(암호 해시 · 인증서 · 기록)와 프로그램 폴더는 파일 화면에서 열리지 않음 |
+| **RackUp 자신의 파일** | 드라이브 전체를 허용했어도 RackUp 의 설정 폴더(암호 해시 · 인증서 · 기록)와 프로그램 폴더는 파일 화면에서 열리지 않음. 링크를 따라간 진짜 자리로도 견주고, 그 폴더를 품은 위 폴더는 옮기기 · 베끼기 · 이름 바꾸기 · 지우기를 거절 |
+| **블랙박스로 엿보기** | 처음에는 꺼져 있고, 켜기는 '프로그램' 권한이 있는 관리자만. 프로그램 이름과 쓴 양만(창 제목 · 내용 없음), 7일, 그 PC 안에만. 보기 권한으로는 이름이 나오지 않고, 끄면 지움 |
+| **지켜볼 곳으로 안쪽 두드리기** | 더하기는 관리자만, 40곳까지, 1분에 한 번까지. http · https · 포트 · 핑만 되고, 답의 내용은 읽지도 보여 주지도 않음(됐는지 · 걸린 시간 · 오류 번호만). 쿠키와 암호를 보내지 않음 |
+| **조용해지면 끄기** | 운영 이상의 접속이 확인한 뒤에만. 예약은 하나뿐이고 1분 예고 뒤에 하며, 누가 쓰기 시작하면 취소됨. 프로그램을 강제로 닫지 않음. RackUp 이 다시 켜지면 사라짐 |
+| **큰 글 · 깊은 글로 멈추게 하기** | 로그인 전 요청은 16 KB, 중계가 보낸 글은 64 KB 까지. JSON 은 32겹까지만 |
 | **지운 것이 사라지기** | 휴지통에 들어갈 수 없는 것(너무 큼 · 휴지통이 없는 드라이브)은 지우지 않고 알려 주며, 완전히 지우는 것은 다시 물어본 뒤에만 |
 | **연결 코드(P2P)** | 코드 120비트. 중계는 해시된 방 이름과 AES-256-GCM 암호문만 봄. 연결마다 새 키, 되풀이 방지. 통로는 웹 문 하나에만 이어지고, 그 뒤에 TLS 와 로그인이 또 있음. 인증 없는 접속은 절대 안 됨 |
 | **앱의 한 번짜리 표** | 192비트, 30초, 한 번, 이 PC 안에서만. 주소창에서 바로 지움 |
@@ -78,6 +82,8 @@ Everything reachable from outside is off until the user turns it on at the PC it
 **Care (0.10.0):** a quick fix runs existing actions again with the caller's own rights, only as shown, at most 12 an hour. Promises need the automation permission and cannot delete, end or close anything. Acting on several PCs needs an admin connection with the app permission, and each PC still applies its own. Content of features that are off is removed on the server.
 
 **Kept safe (0.10.2):** RackUp's own settings and program folders are never opened by the file page, even if a whole drive is allowed. A remote admin cannot change the password or one-time code of an account that has more permissions. If the one-time code key cannot be read, the account is refused instead of being let in with the password alone. Files that cannot go to the recycle bin are kept until you confirm deleting them for good.
+
+**Look back and the rest (0.11.0):** RackUp's own folders are also recognised through links, and folders that contain them cannot be copied, moved, renamed or deleted from the file page. The black box is off at first, needs the program permission, and records names and use only. Watched addresses are set by admins, send no credentials, and only tell whether and how fast something answered. “When quiet” gives a one-minute notice, never forces programs to close, and is forgotten when RackUp restarts. Requests before sign-in are limited to 16 KB, relay messages to 64 KB.
 
 **Not covered:** allowing changes on a whole drive or the Windows folder (a file put into the startup folder runs at the next sign-in), malware already running as the same user (it can drive the command line, and borrow admin rights while they are on), everyone on a network where open access is enabled, reverse proxies or tunnels that make outside traffic look local, a lost device that may run commands, rules left behind by a device you removed, and deletion of the whole audit log by someone who controls the PC.
 

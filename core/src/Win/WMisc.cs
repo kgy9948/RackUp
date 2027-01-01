@@ -18,13 +18,26 @@ public static unsafe class WEvents
     static readonly XNamespace Ns = "http://schemas.microsoft.com/win/2004/08/events/event";
     public static readonly string[] Channels = { "System", "Application", "Setup", "Security", "Microsoft-Windows-WindowsUpdateClient/Operational", "Microsoft-Windows-TaskScheduler/Operational", "Microsoft-Windows-Windows Defender/Operational", "Microsoft-Windows-PowerShell/Operational", "Microsoft-Windows-NetworkProfile/Operational" };
 
+    static string Iso(long t) => DateTimeOffset.FromUnixTimeSeconds(t).UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ss.000Z", System.Globalization.CultureInfo.InvariantCulture);
+    /// <summary>두 때 사이의 위험 · 오류 · 경고, 그리고 설치 · 제거(MsiInstaller) · Windows 업데이트 · 새로 만든 서비스</summary>
+    public static List<Obj> Between(long from, long to)
+    {
+        var when = $"TimeCreated[@SystemTime>='{Iso(from)}' and @SystemTime<='{Iso(to)}']"; var r = new List<Obj>();
+        foreach (var (ch, pick, what) in new[] { ("System", "(Level=1 or Level=2 or Level=3)", null), ("Application", "(Level=1 or Level=2)", null), ("System", "(Provider[@Name='Microsoft-Windows-WindowsUpdateClient'] and (EventID=19 or EventID=20) or Provider[@Name='Service Control Manager'] and EventID=7045)", "install"), ("Application", "Provider[@Name='MsiInstaller'] and (EventID=1033 or EventID=1034)", "install") })
+            try { foreach (var x in Ask(ch, $"*[System[{pick} and {when}]]", 80)) { if (what != null) { x["what"] = what; r.RemoveAll(y => y.Long("t") == x.Long("t") && y.Int("id") == x.Int("id") && y.Str("what") == null); } r.Add(x); } } catch (Exception ex) { Log.Write("events " + ch + ": " + ex.Message); }
+        return r.OrderBy(x => x.Long("t")).ToList();
+    }
     /// <summary>level 1 위험 2 오류 3 경고 4 정보 (0 = 모두), hours = 최근 몇 시간</summary>
     public static List<Obj> Read(string channel, int level, int hours, string source, int max)
     {
         if (!Channels.Contains(channel)) throw new Fail("args", "channel"); max = Math.Clamp(max, 1, 500); var cond = new List<string>();
         if (level is >= 1 and <= 4) cond.Add(level == 4 ? "(Level=4 or Level=0)" : $"Level={level}"); if (hours > 0) cond.Add($"TimeCreated[timediff(@SystemTime) <= {hours * 3600000L}]");
         if (!string.IsNullOrEmpty(source)) { if (source.Contains('\'') || source.Contains('"') || source.Length > 200) throw new Fail("args", "source"); cond.Add($"Provider[@Name='{source}']"); }
-        var q = EvtQuery(0, channel, cond.Count == 0 ? "*" : "*[System[" + string.Join(" and ", cond) + "]]", 0x1 | 0x200); if (q == 0) throw N.Err();
+        return Ask(channel, cond.Count == 0 ? "*" : "*[System[" + string.Join(" and ", cond) + "]]", max);
+    }
+    static List<Obj> Ask(string channel, string query, int max)
+    {
+        var q = EvtQuery(0, channel, query, 0x1 | 0x200); if (q == 0) throw N.Err();
         var r = new List<Obj>(); var pub = new Dictionary<string, IntPtr>(); var b = Marshal.AllocHGlobal(1 << 18); var ev = stackalloc IntPtr[32];
         try
         {

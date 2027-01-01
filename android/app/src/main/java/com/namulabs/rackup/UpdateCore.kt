@@ -65,11 +65,15 @@ object UpdateCore {
         return md.digest().joinToString("") { "%02x".format(it) }
     }
 
-    enum class Bad { SIZE, HASH, NOT_APK, PACKAGE, SIGNER, OLD }
+    /** 이 앱의 릴리스에 있는, 그 버전의 APK 주소만 (base = github.com. 시험용 빌드만 다름) */
+    fun ours(url: String, version: String, base: String = "https://github.com"): Boolean = Regex("^" + Regex.escape("$base/kgy9948/RackUp/releases/download/") + """[\w.-]+/""" + Regex.escape(assetName(version)) + "$").matches(url)
+    private val SHA = Regex("^[0-9a-f]{64}$")
+    enum class Bad { SIZE, HASH, NO_HASH, WHERE, NOT_APK, PACKAGE, SIGNER, OLD }
     /** 받은 파일이 릴리스 정보와 같은지 (크기 · SHA-256) */
     fun checkFile(f: File, r: Release): Bad? = when {
         r.size > 0 && f.length() != r.size -> Bad.SIZE
-        r.sha256.isNotEmpty() && sha256(f) != r.sha256 -> Bad.HASH
+        !SHA.matches(r.sha256) -> Bad.NO_HASH
+        sha256(f) != r.sha256 -> Bad.HASH
         else -> null
     }
     /** APK 안의 정보가 이 앱의 다음 버전이 맞는지 */

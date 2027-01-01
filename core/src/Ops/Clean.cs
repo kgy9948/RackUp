@@ -142,10 +142,12 @@ public static class Clean
         new() { Id = "apt", On = true, Admin = true, Name = L.S("받아 둔 패키지", "Downloaded packages"), Desc = "/var/cache/apt/archives", Ext = [".deb"], Dirs = () => ["/var/cache/apt/archives"] },
         new() { Id = "dev", Name = L.S("개발 도구 캐시", "Developer caches"), Desc = "npm · pip · yarn", Dirs = () => [Home + "/.npm/_cacache", Home + "/.cache/pip", Home + "/.cache/yarn"] },
     };
+    /// <summary>리눅스의 /tmp 에는 도는 프로그램의 통로(크기 0 인 소켓 · 잠금 파일)와 그 폴더가 오래된 채로 있음: 지우면 tmux · X · ssh 가 끊기므로 둠</summary>
+    static bool Live(string d) => System.Text.RegularExpressions.Regex.IsMatch(d, @"^/(var/)?tmp/(\.[^/]+-unix|\.X\d+-lock|tmux-|screen|ssh-|systemd-private-|snap[.-]|\.mount_|dbus-)");
     static List<(string p, long s)> Find(Cat c, Job j)
     {
         var b = new ConcurrentBag<(string, long)>(); var cut = DateTime.UtcNow.AddDays(-c.Days); foreach (var f in c.Files()) try { var i = new FileInfo(f); if (i.Exists) b.Add((f, i.Length)); } catch { }
-        Walk(c.Dirs().Where(Directory.Exists).Distinct().ToList(), j, (d, l) => { foreach (var e in l) if (!e.Dir && (c.Days <= 0 || e.Time < cut && e.Born < cut) && (c.Ext == null || c.Ext.Contains(Path.GetExtension(e.Name).ToLowerInvariant()))) b.Add((Path.Combine(d, e.Name), e.Size)); }); return b.ToList();
+        Walk(c.Dirs().Where(Directory.Exists).Distinct().ToList(), j, (d, l) => { foreach (var e in l) if (!e.Dir && (App.Win || c.Id != "temp" || e.Size > 0 && !Live(d)) && (c.Days <= 0 || e.Time < cut && e.Born < cut) && (c.Ext == null || c.Ext.Contains(Path.GetExtension(e.Name).ToLowerInvariant()))) b.Add((Path.Combine(d, e.Name), e.Size)); }); return b.ToList();
     }
     public static void JunkScan(Job j)
     {
@@ -164,5 +166,5 @@ public static class Clean
         j.Pct = 100; j.Result = new Obj("freed", freed, "deleted", n, "skipped", skip);
     }
     /// <summary>빈 폴더 치우기. 방금 만든 폴더는 도는 프로그램이 곧 쓸 것이라 둠 (지우기 전의 때로 봄: 안의 것을 지우면 폴더의 때가 바뀜)</summary>
-    static void Empty(string d, DateTime cut) { try { foreach (var s in Directory.GetDirectories(d)) { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; if (Directory.GetCreationTimeUtc(s) > cut) continue; Empty(s, cut); try { Directory.Delete(s); } catch { } } } catch { } }
+    static void Empty(string d, DateTime cut) { try { foreach (var s in Directory.GetDirectories(d)) { if ((File.GetAttributes(s) & FileAttributes.ReparsePoint) != 0) continue; if (Directory.GetCreationTimeUtc(s) > cut || !App.Win && Live(s)) continue; Empty(s, cut); try { Directory.Delete(s); } catch { } } } catch { } }
 }

@@ -18,7 +18,7 @@ public sealed class PowerLog(Host h) : IDisposable
 
     public void Start()
     {
-        _self = this; try { if (File.Exists(P)) { var o = Json.ParseObj(File.ReadAllText(P)); _e = o.List("entries")?.OfType<Obj>().ToList() ?? new(); _spans = o.List("spans")?.OfType<Obj>().ToList() ?? new(); } } catch (Exception ex) { Log.Write("power log: " + ex.Message); }
+        _self = this; if (!Demo.On) Store.Read(P, t => { var o = Json.ParseObj(t); _e = o.List("entries")?.OfType<Obj>().ToList() ?? new(); _spans = o.List("spans")?.OfType<Obj>().ToList() ?? new(); });   // Windows 기록에서 이미 밀려난 옛것은 여기에만 있음
         try { if (File.Exists(PBeat) && Json.TryObj(File.ReadAllText(PBeat)) is { } b && b.Long("t") > 0) { _spans.Add(b); if (_spans.Count > 200) _spans.RemoveRange(0, 50); } } catch { }
         var last = Demo.On ? null : _spans.LastOrDefault(); Beat(null); _beat = new Timer(_ => { Beat(null); int e = Every; try { _beat?.Change(e, e); } catch (ObjectDisposedException) { } }, null, 30000, 30000); if (App.Win && !Demo.On) Watch(); else if (!Demo.On) _w = Watcher?.Invoke(this);
         _ = Task.Run(() => { Refresh(); Tell(last); });
@@ -32,7 +32,7 @@ public sealed class PowerLog(Host h) : IDisposable
         lock (_lk)
         {
             var now = new Obj("from", _start, "t", U.Now, "boot", TickBoot()); var n = Build(ev ?? new(), _spans.Append(now).ToList()); long first = ev?.Count > 0 ? ev.Min(x => x.Long("t")) : long.MaxValue; if (ev is { Count: > 0 }) { _e = _e.Where(x => x.Long("t") < first).Concat(n).ToList(); Source = "log"; } else _e = n;
-            if (_e.Count > 1500) _e.RemoveRange(0, _e.Count - 1500); var on = _e.LastOrDefault(x => x.Str("kind") == "on"); var was = Boot; Boot = on != null && ev is { Count: > 0 } ? on.Long("t") : TickBoot(); if (Math.Abs(was - Boot) > 60) Poke(); try { App.WriteAtomic(P, new Obj("entries", _e.Cast<object>().ToList(), "spans", _spans.Cast<object>().ToList()).ToString()); } catch { }
+            if (_e.Count > 1500) _e.RemoveRange(0, _e.Count - 1500); var on = _e.LastOrDefault(x => x.Str("kind") == "on"); var was = Boot; Boot = on != null && ev is { Count: > 0 } ? on.Long("t") : TickBoot(); if (Math.Abs(was - Boot) > 60) Poke(); try { Store.Write(P, new Obj("entries", _e.Cast<object>().ToList(), "spans", _spans.Cast<object>().ToList()).ToString()); } catch { }
         }
     }
     void Poke() { TaskCompletionSource t; lock (_lk) { Seq++; t = _tick; _tick = new(TaskCreationOptions.RunContinuationsAsynchronously); } t.TrySetResult(); }

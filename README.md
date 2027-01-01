@@ -20,10 +20,13 @@
 - **네트워크**: 어댑터 · 연결 · Wi-Fi · 핑 · 방화벽 · 공유 폴더
 - **그 밖에**: 사용자와 그룹, Windows 업데이트, 이벤트 기록, 설치한 프로그램, 하드웨어, 전원 예약, 터미널(기본 꺼짐)
 - **알림**: 앱 · 웹 · PingMen · 웹훅(Discord · Slack · ntfy) · 메일. 종류마다 켜고 끄기, 조용한 시간
+- **그때 보기**: PC 가 꺼졌거나 느렸던 때를 고르면 앞뒤에 있었던 일을 한 줄기로. 블랙박스(처음에는 꺼짐)를 켜 두면 마지막에 바빴던 프로그램까지. 메모 남기기
+- **열린 문 · 지켜볼 곳**: 어느 프로그램에 누가 닿을 수 있는지와 새로 열린 포트, 웹 사이트 · 포트 · 핑이 살아 있는지
+- **조용해지면 끄기**: 지금 꺼도 되는지 살피고, 아무도 쓰지 않게 되면 끄기 · 다시 시작 · 절전
 - **LABS** (처음에는 꺼짐): 고장 예보(기록의 흐름으로 어림, 추정), 연습(규칙을 지난 기록에 대 보기)
 - 심플 라이트 · 심플 다크 · 자동, 한국어 · English
 
-![바로 고침 (예시 화면) · Quick fixes (demo)](docs/img/care-light.png)
+![그때 보기 (예시 화면) · Look back (demo)](docs/img/moment-light.png)
 
 ## 다른 기기에서 접속
 처음에는 **꺼져 있습니다**. PC 의 RackUp 에서 `설정 › 연결 › 다른 기기에서 접속 받기`를 켜고, `기기와 접속 › 새 기기 연결`로 PIN 을 만드세요.
@@ -42,6 +45,9 @@ rackup peers               다른 PC 상태 (add · wake · remove)
 rackup now                 다른 Now 앱 상태 (start · quit · do · check · update · log)
 rackup prog               프로그램 보기 · 다루기 · 되돌리기 · 늘 지킬 것
 rackup today | fix | snap  오늘의 PC, 바로 고침, 전후 비교
+rackup moment | note       그때 있었던 일, 메모
+rackup doors | spots       열린 문, 지켜볼 곳
+rackup power ready | quiet 지금 꺼도 되는지, 조용해지면 끄기
 rackup scene | rule        장면 하기 · 되돌리기, 규칙 켜기 · 시험 · 기록
 rackup host status | pin | devices | kick | open
 ```
@@ -68,6 +74,9 @@ rackup host status | pin | devices | kick | open
 - **Memory**: four levels of clean-up with before and after numbers, automatic clean-up, limits per app, leak finding and history (what MemUp does)
 - **Processes, services, tasks, startup apps, storage, files, network, firewall, shares, users, updates, events, programs, hardware, power**, and a terminal that is off by default
 - **Alerts** in the app, on the page, through PingMen, webhooks or e-mail, each with its own switch and quiet hours
+- **Look back**: pick a time when the PC went off or was slow and see everything around it, down to the busiest programs if the black box (off at first) was on. Leave notes
+- **Open doors and watched addresses**: which programs can be reached by whom, new open ports, and whether a website, port or ping still answers
+- **When quiet**: see whether it is fine to turn off now, or shut down, restart or sleep once nobody uses the PC
 - **LABS** (off at first): early signs, which are estimates from trends, and rehearsal of rules against past records
 - **Remote access is off until you turn it on at the PC.** New devices need approval and a PIN. See [THREATS.md](THREATS.md) for what is and is not protected
 

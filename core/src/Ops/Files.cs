@@ -28,7 +28,7 @@ public sealed class Files(Config cfg)
     public (string full, Root root) Resolve(string addr, bool write = false, bool mustExist = true)
     {
         if (addr == null || addr.Length > 2000 || addr.Contains('\0')) throw No(); var parts = addr.Split('/', StringSplitOptions.RemoveEmptyEntries); if (parts.Length == 0) throw No();
-        var root = Roots().FirstOrDefault(r => r.Id == parts[0]) ?? throw No(); if (parts.Length > 1 && Own is { } own) { var to = Path.GetFullPath(Path.Combine(root.Path, string.Join(Path.DirectorySeparatorChar, parts.Skip(1)))); foreach (var d in own) if (Inside(d, to)) throw No(L.S("RackUp 의 프로그램과 설정 폴더는 여기서 열지 않습니다.", "RackUp's own program and settings folders are not opened here.")); }
+        var root = Roots().FirstOrDefault(r => r.Id == parts[0]) ?? throw No(); if (parts.Length > 1) NotOwn(Path.GetFullPath(Path.Combine(root.Path, string.Join(Path.DirectorySeparatorChar, parts.Skip(1)))));
         if (write && !root.Write) throw new Fail("readonly", L.S("읽기만 허용한 폴더입니다.", "This folder is read-only."));
         var full = root.Path; var real = Real(root.Path);
         for (int i = 1; i < parts.Length; i++)
@@ -38,10 +38,26 @@ public sealed class Files(Config cfg)
             if (!Exists(full)) { if (last && !mustExist) break; throw new Fail("gone", L.S("그 파일이나 폴더가 없습니다.", "No such file or folder.")); }
             if ((File.GetAttributes(full) & FileAttributes.ReparsePoint) != 0) { var t = Real(full); if (!Inside(real, t)) throw No(L.S("링크가 허용한 폴더 밖을 가리킵니다.", "The link points outside the allowed folders.")); }
         }
-        if (!Inside(root.Path, Path.GetFullPath(full))) throw No(); return (full, root);
+        if (!Inside(root.Path, Path.GetFullPath(full))) throw No(); if (parts.Length > 1) NotOwn(At(full)); return (full, root);
     }
+    /// <summary>RackUp 자신의 폴더면 거절. 같은 폴더로 가는 다른 길(바로 가기 폴더 'Documents and Settings', 짧은 이름)로 와도 알아보게 진짜 자리로도 견줌</summary>
+    static void NotOwn(string p) { if (Own.Any(d => Inside(d, p))) throw No(L.S("RackUp 의 프로그램과 설정 폴더는 여기서 열지 않습니다.", "RackUp's own program and settings folders are not opened here.")); }
+    /// <summary>RackUp 의 폴더를 품은 폴더는 옮기거나 베끼거나 지우지 못하게: 통째로 베껴 가면 안의 비밀도 함께 나가고, 옮기면 RackUp 이 설정을 잃음</summary>
+    static void NotHolding(string p) { if (!Directory.Exists(p)) return; var at = At(p); if (Own.Any(d => Inside(p, d) || Inside(at, d))) throw No(L.S("안에 RackUp 의 프로그램이나 설정이 들어 있어 통째로 다루지 않습니다. 안의 것을 골라서 하세요.", "RackUp's own program or settings are inside this folder, so it is not handled as a whole. Pick the items inside instead.")); }
+    /// <summary>링크를 모두 따라간 진짜 자리. 아직 없는 것은 그 위 폴더의 자리에 이름을 붙임. 알 수 없으면 받은 그대로</summary>
+    static string At(string p)
+    {
+        try
+        {
+            string name = null; if (!Exists(p)) { name = Path.GetFileName(p); p = Path.GetDirectoryName(p) ?? p; } string r;
+            if (App.Win) { using var h = CreateFileW(p, 0, 7, 0, 3, 0x02000000, 0); r = h.IsInvalid ? null : Final(h); } else { var b = realpath(p, 0); r = b == 0 ? null : Marshal.PtrToStringUTF8(b); if (b != 0) free(b); } r ??= p; return name == null ? r : Path.Combine(r, name);
+        }
+        catch { return p; }
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern SafeFileHandle CreateFileW(string n, uint access, int share, IntPtr sa, int how, int flags, IntPtr t); [DllImport("libc")] static extern IntPtr realpath([MarshalAs(UnmanagedType.LPUTF8Str)] string p, IntPtr to); [DllImport("libc")] static extern void free(IntPtr p);
+    static unsafe string Final(SafeFileHandle h) { var b = stackalloc char[4096]; int n = GetFinalPathNameByHandleW(h, b, 4096, 0); if (n is <= 0 or >= 4096) return null; var p = new string(b, 0, n); return p.StartsWith(@"\\?\UNC\") ? @"\\" + p[8..] : p.StartsWith(@"\\?\") ? p[4..] : p; }
     /// <summary>RackUp 자신의 설정(기기 · 암호 해시 · 인증서)과 실행 파일: 드라이브 전체를 허용했어도 읽거나 바꾸지 못하게</summary>
-    static readonly string[] Own = Mine(); static string[] Mine() { try { var l = new List<string> { App.DataDir }; var d = Path.GetDirectoryName(App.Exe); if (d != null && File.Exists(Path.Combine(d, "rackup-core.exe"))) l.Add(d); return l.Select(x => Path.GetFullPath(x)).ToArray(); } catch { return []; } }
+    static readonly string[] Own = Mine(); static string[] Mine() { try { var l = new List<string> { App.DataDir }; var d = Path.GetDirectoryName(App.Exe); if (d != null && File.Exists(Path.Combine(d, "rackup-core.exe"))) l.Add(d); return l.Select(x => Path.GetFullPath(x)).SelectMany(x => new[] { x, At(x) }).Distinct(StringComparer.OrdinalIgnoreCase).ToArray(); } catch { return []; } }
     static bool Exists(string p) => File.Exists(p) || Directory.Exists(p);
     static string Real(string p) { if (App.Win && Path.GetPathRoot(p) is { Length: > 0 } rt && p.TrimEnd('\\').Length <= rt.TrimEnd('\\').Length) return rt.TrimEnd('\\') + "\\"; try { FileSystemInfo f = Directory.Exists(p) ? new DirectoryInfo(p) : new FileInfo(p); return (f.ResolveLinkTarget(true)?.FullName ?? f.FullName).TrimEnd('\\', '/') is { Length: > 0 } r ? r : "/"; } catch (IOException) { throw No(); } }
 
@@ -49,9 +65,10 @@ public sealed class Files(Config cfg)
     /// <summary>연 파일이 정말 루트 안인지 (확인과 열기 사이에 링크로 바꿔치기하는 것 막기)</summary>
     public static unsafe void Verify(FileStream f, Root root)
     {
-        string p; if (App.Win) { var b = stackalloc char[4096]; int n = GetFinalPathNameByHandleW(f.SafeFileHandle, b, 4096, 0); if (n <= 0 || n >= 4096) return; p = new string(b, 0, n); p = p.StartsWith(@"\\?\UNC\") ? @"\\" + p[8..] : p.StartsWith(@"\\?\") ? p[4..] : p; }
+        // 진짜 자리를 말해 주지 않는 드라이브(일부 가상 · 네트워크 드라이브)에서는 링크를 따라간 경로로 견줌
+        string p; if (App.Win) p = Final(f.SafeFileHandle) ?? Real(f.Name);
         else p = new FileInfo("/proc/self/fd/" + f.SafeFileHandle.DangerousGetHandle()).ResolveLinkTarget(true)?.FullName ?? f.Name;
-        if (!Inside(Real(root.Path), p)) { f.Dispose(); throw No(); }
+        if (!Inside(Real(root.Path), p) && !Inside(At(root.Path), p)) { f.Dispose(); throw No(); } try { NotOwn(p); } catch { f.Dispose(); throw; }
     }
 
     public Obj List(string addr)
@@ -82,12 +99,12 @@ public sealed class Files(Config cfg)
     public object MkDir(string addr, string name) => Io(() => { SafeName(name); var (p, _) = Resolve(addr + "/" + name, true, false); if (Exists(p)) throw new Fail("exists", L.S("같은 이름이 이미 있습니다.", "That name is taken.")); Directory.CreateDirectory(p); return new Obj("ok", true); });
     public object Rename(string addr, string name) => Io(() =>
     {
-        SafeName(name); var (p, r) = Resolve(addr, true); NotRoot(p, r); var to = Path.Combine(Path.GetDirectoryName(p)!, name); if (Exists(to) && !to.Equals(p, StringComparison.OrdinalIgnoreCase)) throw new Fail("exists", L.S("같은 이름이 이미 있습니다.", "That name is taken."));
+        SafeName(name); var (p, r) = Resolve(addr, true); NotRoot(p, r); NotHolding(p); var to = Path.Combine(Path.GetDirectoryName(p)!, name); if (Exists(to) && !to.Equals(p, StringComparison.OrdinalIgnoreCase)) throw new Fail("exists", L.S("같은 이름이 이미 있습니다.", "That name is taken."));
         if (Directory.Exists(p)) Directory.Move(p, to); else File.Move(p, to); return new Obj("ok", true);
     });
     static void NotRoot(string p, Root r) { if (Trim(p).Equals(Trim(r.Path), StringComparison.OrdinalIgnoreCase)) throw No(L.S("허용한 폴더 자체는 바꿀 수 없습니다.", "The allowed folder itself cannot be changed.")); }
     /// <summary>Windows = 휴지통으로. Linux = 휴지통(XDG)으로. forever 는 휴지통에 들어가지 않는 것을 다시 물어본 뒤에만</summary>
-    public object Delete(List<string> addrs, bool forever = false) => Each(addrs, "deleted", a => { var (p, r) = Resolve(a, true); NotRoot(p, r); if (forever) Erase(p); else Trash(p); });
+    public object Delete(List<string> addrs, bool forever = false) => Each(addrs, "deleted", a => { var (p, r) = Resolve(a, true); NotRoot(p, r); NotHolding(p); if (forever) Erase(p); else Trash(p); });
     /// <summary>여러 개에 같은 일: 하나가 안 돼도 나머지는 하고, 몇 개가 왜 안 됐는지 알려 줌. 모두 안 되면 까닭을 던짐</summary>
     static object Each(List<string> l, string did, Action<string> f)
     {
@@ -108,7 +125,7 @@ public sealed class Files(Config cfg)
         var (dst, _) = Resolve(toDir, true); if (!Directory.Exists(dst)) throw No(); long links = 0;
         var r2 = (Obj)Each(from, "done", a =>
         {
-            var (p, r) = Resolve(a, move); NotRoot(p, r); bool dir = Directory.Exists(p); if (dir && Inside(p, dst)) throw No(L.S("폴더를 자기 안으로 옮길 수 없습니다.", "A folder cannot go inside itself.")); if (move && Path.GetDirectoryName(p)!.TrimEnd('\\', '/').Equals(dst.TrimEnd('\\', '/'), App.Win ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return; var to = Free(dst, Path.GetFileName(p));
+            var (p, r) = Resolve(a, move); NotRoot(p, r); NotHolding(p); bool dir = Directory.Exists(p); if (dir && Inside(p, dst)) throw No(L.S("폴더를 자기 안으로 옮길 수 없습니다.", "A folder cannot go inside itself.")); if (move && Path.GetDirectoryName(p)!.TrimEnd('\\', '/').Equals(dst.TrimEnd('\\', '/'), App.Win ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) return; var to = Free(dst, Path.GetFileName(p));
             if (!dir) { if (move) File.Move(p, to); else File.Copy(p, to); return; }
             if (move) try { Directory.Move(p, to); return; } catch (IOException ex) when (Path.GetPathRoot(p)?.Equals(Path.GetPathRoot(to), StringComparison.OrdinalIgnoreCase) != true || (ex.HResult & 0xFFFF) == 17) { if (Exists(to)) throw; }   // 다른 드라이브일 때만 베낀 뒤 지움
             // 폴더 안의 링크는 베끼지 않으므로, 옮기기라면 원래 것을 지우기 전에 거절
@@ -152,12 +169,13 @@ public sealed class Files(Config cfg)
         var (e, bom, name) = Enc(was); var old = e.GetString(was, bom, was.Length - bom); int lf = old.Count(c => c == '\n'), cr = 0; for (int i = 1; i < old.Length; i++) if (old[i] == '\n' && old[i - 1] == '\r') cr++; if (cr > lf - cr) text = text.Replace("\n", "\r\n");
         if (utf8) { e = new System.Text.UTF8Encoding(false); bom = 0; } var body = e.GetBytes(text); if (e.GetString(body) != text) throw new Fail("enc", L.S($"이 파일의 글자 방식({name})으로는 적을 수 없는 글자가 있습니다.", $"Some characters cannot be written in this file's encoding ({name})."));
         var all = bom > 0 ? was.AsSpan(0, bom).ToArray().Concat(body).ToArray() : body; if (all.AsSpan().SequenceEqual(was)) return new Obj("ok", true, "time", U.Unix(File.GetLastWriteTimeUtc(p)), "ver", Ver(all)); if ((File.GetAttributes(p) & FileAttributes.ReadOnly) != 0) throw new Fail("readonly", L.S("읽기 전용으로 된 파일입니다.", "The file is marked read-only."));
-        var tmp = Path.Combine(Path.GetDirectoryName(p)!, "." + U.Hex(U.Rand(4)) + ".mnsave"); try
+        var tmp = Path.Combine(Path.GetDirectoryName(p)!, "." + U.Hex(U.Rand(4)) + ".mnsave"); bool half = false; try
         {
             using (var f = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { Verify(f, r); f.Write(all); f.Flush(true); }
             try { File.Replace(tmp, p, null); }   // 권한 · 만든 때는 원래 것 그대로
-            catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException) { using var f = new FileStream(p, FileMode.Open, FileAccess.Write, FileShare.Read); Verify(f, r); f.Write(all); f.SetLength(all.Length); f.Flush(true); }   // 바꿔 끼울 수 없는 드라이브: 다 적은 사본이 옆에 있는 채로 덮어씀
+            catch (Exception ex) when (ex is IOException or PlatformNotSupportedException or UnauthorizedAccessException) { using var f = new FileStream(p, FileMode.Open, FileAccess.Write, FileShare.Read); Verify(f, r); half = true; f.Write(all); f.SetLength(all.Length); f.Flush(true); half = false; }   // 바꿔 끼울 수 없는 드라이브: 다 적은 사본이 옆에 있는 채로 덮어씀
         }
+        catch (IOException ex) when (half) { var keep = Path.Combine(Path.GetDirectoryName(p)!, Path.GetFileName(p) + ".rackup-" + DateTime.Now.ToString("HHmmss")); try { File.Move(tmp, keep); } catch { keep = tmp; } throw new Fail("io", Say(ex) + L.S($" 저장이 도중에 끊겼습니다. 쓴 글은 옆의 파일에 그대로 있습니다: {Path.GetFileName(keep)}", $" Saving was cut off. Your whole text is in the file next to it: {Path.GetFileName(keep)}")); }
         finally { try { File.Delete(tmp); } catch { } }
         return new Obj("ok", true, "time", U.Unix(File.GetLastWriteTimeUtc(p)), "ver", Ver(all));
     });

@@ -41,6 +41,8 @@ namespace NowKit
         public string TrayArg;
         /// <summary>이 앱의 옛 이름들 (최근 것부터). 설정 · 자동 실행 · 업데이트를 이어받음 (TakeOver.cs). 이름을 바꾼 적이 없으면 비워 둠</summary>
         public string[] OldNames = new string[0];
+        /// <summary>여러 옛 앱을 하나로 합친 앱: 설정 폴더를 처음 쓸 때 스스로 가져옴 (폴더, 옛 폴더들이 있는 곳 — 포터블이면 null). 정하면 TakeOver.Folder 는 부르지 않고 옛 폴더도 지우지 않음</summary>
+        public Action<string, string> TakeIn;
     }
 
     public static class Kit
@@ -66,12 +68,21 @@ namespace NowKit
             get
             {
                 if (_data != null) return _data;
+                if (Meta.TakeIn != null)
+                {
+                    string apps = Path.Combine(AppRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NAMU.LABS"), cp = Meta.Auto != null ? Protected.CopyData : null, d = cp ?? (Portable ? Path.Combine(ExeDir, "data") : Path.Combine(apps, Meta.Name));
+                    bool own = !string.Equals(Path.GetDirectoryName(d), apps, StringComparison.OrdinalIgnoreCase);
+                    try { Directory.CreateDirectory(d); } catch { }
+                    Meta.TakeIn(d, own ? null : apps); return _data = d;
+                }
                 _data = Meta.Auto != null && Protected.CopyData is string cd ? cd : Portable ? Path.Combine(ExeDir, "data") : Moved(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), Meta.Name);
                 try { Directory.CreateDirectory(_data); } catch { }
                 return _data;
             }
         }
         static string _data;
+        /// <summary>(시험용) %APPDATA% 대신 쓸 폴더</summary>
+        public static string AppRoot;
         /// <summary>폴더\NAMU.LABS\이름. 옛 이름의 폴더만 있으면 새 이름으로 옮긴 뒤의 폴더 (%LOCALAPPDATA% 를 따로 쓰는 앱도 이것으로)</summary>
         public static string Moved(string root, string name)
         {
@@ -116,7 +127,14 @@ namespace NowKit
                 try { if (File.Exists(SetPath)) t = File.GetLastWriteTimeUtc(SetPath); } catch { }
                 if (_set != null && t == _setTime) return _set;
                 Dictionary<string, object> d = null;
-                try { d = File.Exists(SetPath) ? MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath, Encoding.UTF8))) : null; } catch { d = null; }
+                for (int i = 0; i < 4 && d == null && File.Exists(SetPath); i++) { if (i > 0) Thread.Sleep(30); try { d = MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath, Encoding.UTF8))); } catch (IOException) { } catch { break; } if (_set != null) break; }
+                if (d == null && _set == null && File.Exists(SetPath))
+                {
+                    // 처음 읽는데 깨져 있음 (쓰는 도중에 PC 가 꺼진 것 등): 깨진 것은 남겨 두고, 바로 전에 저장한 것으로
+                    try { File.Copy(SetPath, SetPath + ".broken", true); } catch { }
+                    try { if (File.Exists(SetPath + ".bak")) d = MiniJson.Obj(MiniJson.Parse(File.ReadAllText(SetPath + ".bak", Encoding.UTF8))); } catch { }
+                    Log("설정 파일이 깨져 있어 " + (d != null ? "바로 전에 저장한 것으로 이어 갑니다" : "처음 값으로 시작합니다"));
+                }
                 if (d != null || _set == null) _set = d ?? new Dictionary<string, object>();   // 읽다 실패하면 (쓰는 중) 지금 것을 유지
                 _setTime = t;
                 return _set;
@@ -132,8 +150,10 @@ namespace NowKit
             try
             {
                 string tmp = SetPath + ".tmp";
-                File.WriteAllText(tmp, MiniJson.Write(S), new UTF8Encoding(false));
-                if (File.Exists(SetPath)) File.Replace(tmp, SetPath, null); else File.Move(tmp, SetPath);
+                var b = new UTF8Encoding(false).GetBytes(MiniJson.Write(S));
+                using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None)) { f.Write(b, 0, b.Length); f.Flush(true); }      // 바꿔 넣기 전에 디스크까지: 전원이 나가도 빈 파일이 되지 않게
+                if (!File.Exists(SetPath)) File.Move(tmp, SetPath);
+                else for (int i = 0; ; i++) try { File.Replace(tmp, SetPath, SetPath + ".bak"); break; } catch (IOException) when (i < 5) { Thread.Sleep(30); if (!File.Exists(SetPath)) { File.Move(tmp, SetPath); break; } }      // 백신 · 동기화가 잠깐 붙잡고 있을 때
                 try { _setTime = File.GetLastWriteTimeUtc(SetPath); } catch { }   // our own write is not "changed by someone else"
             }
             catch (Exception ex) { Log("설정 저장 실패: " + ex.Message); }
@@ -174,7 +194,14 @@ namespace NowKit
             catch (System.ComponentModel.Win32Exception) { return false; }
         }
         public static string JoinArgs(IEnumerable<string> args) => string.Join(" ", args.Select(Quote));
-        public static string Quote(string a) => string.IsNullOrEmpty(a) ? "\"\"" : a.IndexOfAny(new[] { ' ', '\t', '"' }) < 0 ? a : "\"" + a.Replace("\\\"", "\\\\\"").Replace("\"", "\\\"") + (a.EndsWith("\\") ? "\\" : "") + "\"";
+        /// <summary>Windows 명령줄의 인자 하나 (CommandLineToArgvW 규칙: 따옴표 앞과 맨 끝의 \\ 는 두 배로). 무엇이 들어 있어도 인자 하나로 남음</summary>
+        public static string Quote(string a)
+        {
+            if (string.IsNullOrEmpty(a)) return "\"\""; if (a.IndexOfAny(new[] { ' ', '\t', '\n', '\v', '"' }) < 0) return a;
+            var b = new StringBuilder("\""); int n = 0;
+            foreach (char c in a) { if (c == '\\') { n++; continue; } b.Append('\\', c == '"' ? n * 2 + 1 : n); n = 0; b.Append(c); }
+            return b.Append('\\', n * 2).Append('"').ToString();
+        }
 
         /// <summary>프로그램 실행 후 출력 받기 (창 없음). 시간 초과면 종료하고 -1</summary>
         public static int Run(string file, string args, out string output, int timeoutMs = 120000, Encoding enc = null)

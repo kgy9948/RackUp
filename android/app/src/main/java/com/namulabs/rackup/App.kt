@@ -63,6 +63,8 @@ object Ui {
     var tab by mutableStateOf(PCS)
     /** 연 PC 와 그 안의 쪽 (빈칸 = 한눈에) */
     var pc by mutableStateOf<String?>(null); var page by mutableStateOf("")
+    /** 다른 쪽에서 '그때 보기'로 넘어갈 때 (유닉스 초, 0 = 없음) */
+    var moment by mutableLongStateOf(0L)
     /** 이 기기 안의 쪽 (빈칸 = 한눈에) */
     var sub by mutableStateOf("")
     /** 짝짓기 화면: null = 닫힘. from = QR 링크나 주소 */

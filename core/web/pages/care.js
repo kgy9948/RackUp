@@ -2,13 +2,14 @@
 import { t, h, fill, icon, btn, op, busy, tag, input, sec, tabs, empty, problem, size, row, fail } from '../ui.js';
 import { ask, dialog, field, can, when, ago, toast, copy, select, toggle, me } from '../core.js';
 import { timeChart } from '../charts.js';
+import { moment } from './moment.js';
 
 const LV = { good: ['check', 'good'], info: ['dots', ''], warn: ['warn', 'warn'], bad: ['warn', 'bad'] };
 const mark = lv => { if (lv === 'info') return h('span.lv', h('i.dot')); const [i, c] = LV[lv] || LV.info; return h('span.lv', { cls: c }, icon(i)); };
 const lineOf = x => h('li', mark(x.level), x.page && x.page !== 'home' ? h('a.grow', { href: '#' + x.page }, x.text) : h('span.grow', x.text));
 
 export function care(pg, sub) {
-  pg.frame(t('돌보기', 'Care')); tabs(pg, 'care', [['today', t('오늘의 PC', 'Today')], ['fix', t('바로 고침', 'Quick fixes')], ['snap', t('전후 비교', 'Before and after')], ['ahead', t('고장 예보', 'Early signs')]].filter(x => x[0] !== 'ahead' || me.v.labs?.forecast), sub, (k, p) => ({ today, fix, snap, ahead })[k](p));
+  pg.frame(t('돌보기', 'Care')); tabs(pg, 'care', [['today', t('오늘의 PC', 'Today')], ['fix', t('바로 고침', 'Quick fixes')], ['moment', t('그때 보기', 'Look back')], ['snap', t('전후 비교', 'Before and after')], ['ahead', t('고장 예보', 'Early signs')]].filter(x => x[0] !== 'ahead' || me.v.labs?.forecast), sub.split('/')[0], (k, p) => k === 'moment' ? moment(p, sub.startsWith('moment/') ? sub.slice(7) : '') : ({ today, fix, snap, ahead })[k](p));
 }
 
 // ── 오늘의 PC ──

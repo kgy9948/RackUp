@@ -45,5 +45,13 @@ Total PSS by OOM adjustment:
         val h = 3_600_000L; val e = listOf(DEvent(15, "android", "", 0), DEvent(1, "a", "x", 0), DEvent(1, "a", "y", 100), DEvent(2, "a", "x", 200), DEvent(2, "a", "y", h), DEvent(19, "m", "s", 0), DEvent(16, "android", "", h), DEvent(20, "m", "s", 3 * h), DEvent(19, "n", "s", 2 * h), DEvent(20, "o", "s", h / 2))
         val u = Uses.of(e, 0, 4 * h, false); assertEquals(h, u["a"]!!.fg); assertEquals(1, u["a"]!!.starts); assertEquals(3 * h, u["m"]!!.back); assertEquals(2 * h, u["m"]!!.backOff); assertFalse(u["m"]!!.now); assertTrue(u["n"]!!.now); assertEquals(2 * h, u["n"]!!.back); assertEquals(h / 2, u["o"]!!.back)
     }
+    @Test fun updateOnlyFromOwnRelease() {
+        val u = "https://github.com/kgy9948/RackUp/releases/download/v0.11.0/RackUp-0.11.0.apk"; assertTrue(UpdateCore.ours(u, "0.11.0"))
+        for (x in listOf("http://github.com/kgy9948/RackUp/releases/download/v0.11.0/RackUp-0.11.0.apk", "https://github.com.evil.example/kgy9948/RackUp/releases/download/v0.11.0/RackUp-0.11.0.apk", "https://github.com/other/RackUp/releases/download/v0.11.0/RackUp-0.11.0.apk", "https://github.com/kgy9948/RackUp/releases/download/../../../../x/RackUp-0.11.0.apk", "$u?x=1", "$u#y", "https://github.com/kgy9948/RackUp/releases/download/v0.11.0/RackUp-0.10.0.apk", "")) assertFalse(x, UpdateCore.ours(x, "0.11.0"))
+    }
+    @Test fun updateNeedsChecksum() {
+        val f = java.io.File.createTempFile("rackup", ".apk").apply { writeText("abc"); deleteOnExit() }; val h = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"; fun c(sha: String, n: Long = 3) = UpdateCore.checkFile(f, Release("0.11.0", "", "", n, sha))
+        assertNull(c(h)); assertEquals(UpdateCore.Bad.NO_HASH, c("")); assertEquals(UpdateCore.Bad.NO_HASH, c("ba78")); assertEquals(UpdateCore.Bad.HASH, c("0".repeat(64))); assertEquals(UpdateCore.Bad.SIZE, c(h, 4))
+    }
     @Test fun tenIsNewerThanNine() { assertTrue(UpdateCore.newer("0.10.0", "0.9.5")); assertFalse(UpdateCore.newer("0.9.5", "0.10.0")); assertEquals("0.10.0", UpdateCore.versionOf("v0.10.0")); assertEquals("RackUp-0.10.0.apk", UpdateCore.assetName("0.10.0")) }
 }

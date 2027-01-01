@@ -28,7 +28,7 @@ class PageDef(val id: String, val icon: ImageVector, val name: String, val can: 
 fun pages(p: Pc) = listOf(
     PageDef("care", Icons.Outlined.MonitorHeart, t("돌보기", "Care"), p.has("care") && p.since("0.10.0")),
     PageDef("prog", Icons.Outlined.Widgets, t("프로그램", "Programs"), p.has("process") && p.since("0.9.3")), PageDef("proc", Icons.Outlined.Layers, t("프로세스", "Processes"), p.has("process")), PageDef("mem", Icons.Outlined.Memory, t("메모리", "Memory"), p.has("memory") && p.win && p.since("0.9.2")),
-    PageDef("auto", Icons.Outlined.AutoAwesome, t("장면과 규칙", "Scenes and rules"), p.has("auto") && p.since("0.9.2")), PageDef("svc", Icons.Outlined.Tune, t("서비스", "Services"), p.has("service")), PageDef("disk", Icons.Outlined.Storage, t("저장소", "Storage"), p.has("storage")),
+    PageDef("auto", Icons.Outlined.AutoAwesome, t("장면과 규칙", "Scenes and rules"), p.has("auto") && p.since("0.9.2")), PageDef("svc", Icons.Outlined.Tune, t("서비스", "Services"), p.has("service")), PageDef("disk", Icons.Outlined.Storage, t("저장소", "Storage"), p.has("storage")), PageDef("net", Icons.Outlined.Lan, t("네트워크", "Network"), p.has("network") && p.since("0.11.0")),
     PageDef("power", Icons.Outlined.PowerSettingsNew, t("전원", "Power"), p.has("power")), PageDef("evt", Icons.AutoMirrored.Outlined.ListAlt, t("이벤트", "Events"), p.has("event") && p.operate), PageDef("now", Icons.Outlined.Apps, t("Now 앱", "Now apps"), p.has("now") && p.win),
     PageDef("file", Icons.Outlined.Folder, t("파일", "Files"), p.has("file") && p.files), PageDef("term", Icons.Outlined.Terminal, t("터미널", "Terminal"), p.has("terminal") && p.admin && p.term)).filter { it.can }
 
@@ -55,7 +55,7 @@ private fun PageBody(p: Pc, id: String, back: (() -> Unit)?) {
     if (d == null) { NowPage(p.name, onBack = back) { NowEmpty(t("이 PC 에서 허락하지 않은 화면입니다.", "This page is not allowed on that PC.")) }; return }
     // 꺼져 있으면 낡은 값을 보여 주지 않음
     if (!p.on) { minute(); NowPage(d.name, p.name, back) { NowEmpty(stateText(p, true)); if (canWake(p)) NowBtn(t("깨우기", "Wake up"), Modifier.align(Alignment.CenterHorizontally), icon = Icons.Outlined.PowerSettingsNew) { wake(p) } }; return }
-    when (id) { "care" -> CarePage(p, back); "prog" -> Programs(p, back); "mem" -> PcMemory(p, back); "auto" -> AutoPage(p, back); "proc" -> Procs(p, back); "svc" -> Services(p, back); "disk" -> Disks(p, back); "power" -> PowerPage(p, back); "evt" -> Events(p, back); "now" -> NowApps(p, back); "file" -> Files(p, back); else -> TermPage(p, back) }
+    when (id) { "care" -> CarePage(p, back); "prog" -> Programs(p, back); "mem" -> PcMemory(p, back); "auto" -> AutoPage(p, back); "proc" -> Procs(p, back); "svc" -> Services(p, back); "disk" -> Disks(p, back); "net" -> NetPage(p, back); "power" -> PowerPage(p, back); "evt" -> Events(p, back); "now" -> NowApps(p, back); "file" -> Files(p, back); else -> TermPage(p, back) }
 }
 
 @Composable
@@ -77,7 +77,7 @@ private fun Home(p: Pc, wide: Boolean) {
         val s = p.stats; if (s == null) Box(Modifier.fillMaxWidth().padding(40.dp), Alignment.Center) { NowDots() } else Tiles(p, s)
         if (!wide) { val ps = pages(p); BoxWithConstraints { val n = if (maxWidth >= 560.dp) 4 else 2; Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { ps.chunked(n).forEach { r -> Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) { r.forEach { d -> NowBox(Modifier.weight(1f).fillMaxHeight(), { Ui.page = d.id }, 14.dp) { Row(Modifier.heightIn(min = 28.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) { Icon(d.icon, null, tint = l.accent); Body(d.name, bold = true, max = 2) } } }; repeat(n - r.size) { Spacer(Modifier.weight(1f)) } } } } } }
         if (p.role == "view") Sub(t("이 휴대폰은 보기만 허락받았습니다. 바꾸려면 PC 의 '기기와 접속'에서 권한을 올리세요.", "This phone may only view. To change things, raise its role under “Devices and sessions” on the PC."))
-        HistoryCard(p); Mine(p); Info(p)
+        HistoryCard(p); Mine(p); if (p.operate && p.has("alert") && p.since("0.11.0")) AlertPause(p); Info(p)
     }
     if (ren) InputDialog(t("이 휴대폰에서 부를 이름", "Name on this phone"), p.name, t("저장", "Save"), close = { ren = false }) { p.name = clean(it, 40).ifEmpty { p.name }; Hub.save(); Faces.refresh(App.ctx) }
 }

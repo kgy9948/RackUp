@@ -93,11 +93,22 @@ public static class LUsers
 public static class LEvents
 {
     public static readonly string[] Channels = { "all", "kernel", "auth", "services" };
+    /// <summary>두 때 사이의 경고 이상과, 꾸러미를 설치 · 제거한 기록(apt · dnf · pacman 이 남긴 글)</summary>
+    public static List<Obj> Between(long from, long to)
+    {
+        var r = new List<Obj>(); if (S.Has("journalctl") && (Win.N.IsAdmin || LPower.CanJournal)) r.AddRange(Parse(S.Try("journalctl", "-o", "json", "-n", "150", "-p", "warning", "--no-pager", "--since=@" + from, "--until=@" + to, "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_PID")));
+        foreach (var (f, re) in new[] { ("/var/log/dpkg.log", @"^(\S+ \S+) (install|remove|purge|upgrade) (\S+)"), ("/var/log/dnf5.log", @"^(\S+) .*(Installed|Removed|Upgraded): (\S+)"), ("/var/log/pacman.log", @"^\[([^\]]+)\] \[ALPM\] (installed|removed|upgraded) (\S+)") }) try { if (File.Exists(f)) foreach (var l in File.ReadLines(f)) { var m = Regex.Match(l, re); if (m.Success && DateTime.TryParse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var d) && U.Unix(d) is var t && t >= from && t <= to) r.Add(new Obj("t", t, "level", 4, "source", Path.GetFileNameWithoutExtension(f), "id", 0, "msg", m.Groups[2].Value + " " + m.Groups[3].Value, "what", "install")); } } catch { }
+        return r;
+    }
     public static List<Obj> Read(string ch, int level, int hours, string source, int max)
     {
         var a = new List<string> { "-o", "json", "-n", Math.Clamp(max, 1, 500).ToString(), "-r", "--no-pager", "--output-fields=MESSAGE,PRIORITY,SYSLOG_IDENTIFIER,_PID" }; if (hours > 0) a.Add($"--since=-{hours}h"); if (level > 0) a.Add("-p" + level switch { 1 => "crit", 2 => "err", 3 => "warning", _ => "debug" }); switch (ch) { case "kernel": a.Add("-k"); break; case "auth": a.Add("--facility=auth,authpriv"); break; case "services": a.Add("-u"); a.Add("*.service"); break; case "all": break; default: throw new Fail("args", "channel"); } if (!string.IsNullOrEmpty(source)) { if (!Regex.IsMatch(source, @"^[\w@.:-]{1,100}$")) throw new Fail("args", "source"); a.Add("-t"); a.Add(source); }
         if (S.Has("journalctl") && !Win.N.IsAdmin && !LPower.CanJournal) throw new NeedAdmin(L.S("이 사용자는 시스템 기록을 읽을 수 없습니다. 관리 권한을 켜거나, 사용자를 systemd-journal 모임에 넣으세요.", "This user may not read the system journal. Turn on admin rights, or add the user to the systemd-journal group."));
-        var r = new List<Obj>(); foreach (var l in S.Run("journalctl", a.ToArray()).Split('\n')) { var o = Json.TryObj(l); if (o == null) continue; int p = int.TryParse(o.Str("PRIORITY"), out var v) ? v : 6; r.Add(new Obj("t", long.Parse(o.Str("__REALTIME_TIMESTAMP", "0")) / 1000000, "level", p <= 2 ? 1 : p == 3 ? 2 : p == 4 ? 3 : 4, "source", o.Str("SYSLOG_IDENTIFIER", ""), "id", 0, "msg", U.Cut(o.Str("MESSAGE") ?? "", 4000))); } return r;
+        return Parse(S.Run("journalctl", a.ToArray()));
+    }
+    static List<Obj> Parse(string text)
+    {
+        var r = new List<Obj>(); foreach (var l in text.Split('\n')) { var o = Json.TryObj(l); if (o == null) continue; int p = int.TryParse(o.Str("PRIORITY"), out var v) ? v : 6; r.Add(new Obj("t", long.Parse(o.Str("__REALTIME_TIMESTAMP", "0")) / 1000000, "level", p <= 2 ? 1 : p == 3 ? 2 : p == 4 ? 3 : 4, "source", o.Str("SYSLOG_IDENTIFIER", ""), "id", 0, "msg", U.Cut(o.Str("MESSAGE") ?? "", 4000))); } return r;
     }
 }
 

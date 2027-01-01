@@ -112,15 +112,16 @@ public sealed class Peers(Host h)
     void Go(Peer p) { p.Cts?.Cancel(); if (_stop || p.Addr.Length == 0) return; var c = p.Cts = new(); _ = Task.Run(() => Loop(p, c.Token)); }
     async Task Loop(Peer p, CancellationToken ct)
     {
-        bool wrong = false; using var http = Http(p.Fp, g => wrong = g != p.Fp, 45); int seq = -1, miss = 0; var addr = p.Addr;
+        bool wrong = false; using var http = Http(p.Fp, g => wrong = g != p.Fp, 45); int seq = -1, miss = 0, fast = 0; var addr = p.Addr;
         while (!ct.IsCancellationRequested)
         {
             try
             {
-                wrong = false; using var r = await http.GetAsync($"https://{addr}/api/watch?n={seq}", ct); var o = Json.TryObj(await r.Content.ReadAsStringAsync(ct)); if (r.StatusCode == HttpStatusCode.TooManyRequests) { await Wait(p, 10000, ct); continue; }
+                wrong = false; long asked = Environment.TickCount64; using var r = await http.GetAsync($"https://{addr}/api/watch?n={seq}", ct); var o = Json.TryObj(await r.Content.ReadAsStringAsync(ct)); if (r.StatusCode == HttpStatusCode.TooManyRequests) { await Wait(p, 10000, ct); continue; }
                 if (o?.Has("boot") != true) { if (o?.Str("code") is "off" or "no_op" or "login") { Set(p, "on", true, "", 0, null); await Wait(p, 30000, ct); continue; } throw new IOException("watch"); }
                 miss = 0; seq = o.Int("n"); var going = o.Str("going"); if (going != null) { p.Said = going; Set(p, going switch { "restart" => "restarting", "sleep" => "sleep", "app" => "app", _ => "stopping" }, true, "", o.Long("boot"), going); await Wait(p, 1500, ct); continue; }
                 p.Seen = U.Now; Set(p, "on", true, "", o.Long("boot"), null); if (!p.MacSet) Learn(p);
+                if (Environment.TickCount64 - asked > 1000) fast = 0; else if (++fast > 3) await Wait(p, 3000, ct);   // 기다리지 않고 곧바로 답하는 상대(고장 · 다른 프로그램)에게 쉼 없이 되묻지 않게
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
             catch (Exception ex)

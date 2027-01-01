@@ -65,7 +65,7 @@ namespace RackUp.P2p
             try { await _ws.SendAsync(new ArraySegment<byte>(all), WebSocketMessageType.Binary, true, ct); } finally { _send.Release(); }
         }
 
-        readonly MemoryStream _in = new MemoryStream();
+        const int MaxIn = 64 << 10; readonly MemoryStream _in = new MemoryStream();
         async Task<Tuple<int, byte[]>> Read(CancellationToken ct)
         {
             var buf = new byte[8192];
@@ -75,7 +75,8 @@ namespace RackUp.P2p
                 if (a.Length >= 2)
                 {
                     int mul = 1, len = 0, i = 1; byte d; bool ok = true;
-                    do { if (i >= a.Length) { ok = false; break; } d = a[i++]; len += (d & 127) * mul; mul *= 128; } while ((d & 128) != 0);
+                    do { if (i > 4) throw new InvalidDataException("mqtt length"); if (i >= a.Length) { ok = false; break; } d = a[i++]; len += (d & 127) * mul; mul *= 128; } while ((d & 128) != 0);
+                    if (ok && len > MaxIn) throw new InvalidDataException("mqtt size");   // 주제 이름은 중계에서 보이므로 누구나 큰 글을 보낼 수 있음: 받아 모으지 않고 끊음
                     if (ok && a.Length >= i + len)
                     {
                         var body = new byte[len]; Buffer.BlockCopy(a, i, body, 0, len);

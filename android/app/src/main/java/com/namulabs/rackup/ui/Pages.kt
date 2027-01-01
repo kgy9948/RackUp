@@ -1,6 +1,7 @@
 // 서비스 · 저장소 · 전원과 켜짐 기록 · 이벤트
 package com.namulabs.rackup.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -68,7 +69,7 @@ fun Disks(p: Pc, back: (() -> Unit)?) {
 }
 
 // ── 전원 · 켜짐 기록 ──
-private fun actName(a: String) = when (a) { "shutdown" -> t("끄기", "Shut down"); "restart" -> t("다시 시작", "Restart"); "sleep" -> t("절전", "Sleep"); "hibernate" -> t("최대 절전", "Hibernate"); "lock" -> t("화면 잠금", "Lock"); "signout" -> t("로그아웃", "Sign out"); else -> a }
+fun actName(a: String) = when (a) { "shutdown" -> t("끄기", "Shut down"); "restart" -> t("다시 시작", "Restart"); "sleep" -> t("절전", "Sleep"); "hibernate" -> t("최대 절전", "Hibernate"); "lock" -> t("화면 잠금", "Lock"); "signout" -> t("로그아웃", "Sign out"); else -> a }
 @Composable
 fun PowerPage(p: Pc, back: (() -> Unit)?) {
     val st = rememberLoad(p, p.powerTurn) { Hub.askObj(p, "power.state") }; val lg = rememberLoad(p, p.seen.boot) { Hub.askObj(p, "power.log", obj("days" to 30)) }; var secs by rememberSaveable { mutableStateOf("0") }; var left by remember { mutableLongStateOf(0L) }
@@ -80,6 +81,7 @@ fun PowerPage(p: Pc, back: (() -> Unit)?) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { (o?.strs("acts") ?: emptyList()).forEach { a -> NowBtn(actName(a), icon = when (a) { "shutdown" -> Icons.Outlined.PowerSettingsNew; "restart" -> Icons.Outlined.RestartAlt; "sleep", "hibernate" -> Icons.Outlined.Bedtime; "lock" -> Icons.Outlined.Lock; else -> Icons.Outlined.PersonOff }) { val n = secs.toInt(); val w = if (n == 0) "" else t("${Fmt.dur(n.toLong())} 뒤 ", " in ${Fmt.dur(n.toLong())}")
                 Act.sure(p, t("${p.name}: ${w}${actName(a)}", "${p.name}: ${actName(a)}$w"), when (a) { "lock" -> t("화면만 잠급니다. 프로그램은 그대로입니다.", "Only locks the screen. Programs keep running."); "sleep", "hibernate" -> if (p.macs.isEmpty()) t("휴대폰에서 다시 깨우지 못할 수 있습니다. 이 PC 의 깨우기 주소를 아직 모릅니다.", "You may not be able to wake it from the phone: its wake address is not known yet.") else t("다시 켜려면 '깨우기'를 쓰거나 PC 의 전원 단추를 누르세요.", "Use “Wake up” or the PC's power button to bring it back."); else -> t("저장하지 않은 내용이 있으면 Windows 가 멈추고 기다릴 수 있습니다.", "Windows may pause and wait if something is unsaved.") }, actName(a), "power.do", obj("act" to a, "secs" to n)) { st.again() } } } }
         }
+        if (o != null && p.operate && p.since("0.11.0")) Quiet(p, o) { st.again() }
         Loaded(lg) { q -> val now = q.long("now"); val e = remember(q) { q.objs("entries").reversed() }; val sg = remember(q) { segments(e.map { it.long("t") to it.str("kind") }, now) }; val lost = e.filter { it.str("kind") == "lost" }.map { it.long("t") }; Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             NowSection(t("켜져 있던 시간", "Uptime")) {
                 Body(listOfNotNull(q.dblOrNull("up")?.let { t("최근 7일 $it%", "$it% of the last 7 days") }, q.dblOrNull("up30")?.let { t("30일 $it%", "$it% of 30 days") }, q.int("lost30").takeIf { it > 0 }?.let { t("갑자기 꺼짐 ${it}번", "$it sudden loss" + if (it > 1) "es" else "") }).joinToString(" · ")); val l = LocalLook.current
@@ -88,7 +90,7 @@ fun PowerPage(p: Pc, back: (() -> Unit)?) {
                 FlowRow(Modifier.padding(top = 4.dp), Arrangement.spacedBy(14.dp)) { listOf(l.accent to t("켜짐", "On"), l.accent.copy(alpha = .3f) to t("절전", "Asleep"), l.danger to t("갑자기 꺼짐", "Lost suddenly")).forEach { (c, n) -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) { Dot(c); Sub(n) } } }
             }
             if (p.since("0.10.0")) PowerCal(p)
-            NowSection(t("기록 (30일)", "Log (30 days)")) { if (e.isEmpty()) Sub(t("아직 기록이 없습니다.", "Nothing yet.")); val l = LocalLook.current; e.reversed().take(80).forEach { x -> Row(Modifier.padding(vertical = 5.dp), Arrangement.spacedBy(12.dp)) { Box(Modifier.padding(top = 5.dp)) { Dot(when (x.str("kind")) { "on", "wake" -> l.good; "lost" -> l.danger; else -> l.ctl }) }; Column { Body(x.str("text")); Sub(Fmt.at(x.long("t"))) } } } }
+            NowSection(t("기록 (30일)", "Log (30 days)"), if (p.has("care") && p.since("0.11.0")) t("누르면 그때 있었던 일을 봅니다.", "Tap a line to see what happened around then.") else null) { if (e.isEmpty()) Sub(t("아직 기록이 없습니다.", "Nothing yet.")); val l = LocalLook.current; e.reversed().take(80).forEach { x -> Row((if (p.has("care") && p.since("0.11.0")) Modifier.fillMaxWidth().clickable { Ui.moment = x.long("t"); Ui.page = "care" } else Modifier).padding(vertical = 5.dp), Arrangement.spacedBy(12.dp)) { Box(Modifier.padding(top = 5.dp)) { Dot(when (x.str("kind")) { "on", "wake" -> l.good; "lost" -> l.danger; else -> l.ctl }) }; Column { Body(x.str("text")); Sub(Fmt.at(x.long("t"))) } } } }
         } }
     }
 }

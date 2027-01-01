@@ -99,7 +99,7 @@ public sealed class Web(Host h)
     static bool OriginOk(HttpRequest q)
     {
         var o = q.Headers.Origin.ToString(); if (q.Headers.TryGetValue("Sec-Fetch-Site", out var s) && s.ToString() is not ("same-origin" or "none")) return false;
-        return o.Length == 0 ? q.Headers.Authorization.Count > 0 || q.Headers.ContainsKey("X-MN-App") : o.Equals("https://" + q.Host.Value, StringComparison.OrdinalIgnoreCase);
+        return o.Length == 0 ? Bearer(q) || q.Headers.ContainsKey("X-MN-App") : o.Equals("https://" + q.Host.Value, StringComparison.OrdinalIgnoreCase);
     }
 
     // ── 요청 ──
@@ -120,7 +120,7 @@ public sealed class Web(Host h)
             if (path.StartsWith("/api/auth/")) { await AuthApi(x, path[10..], s, tag, ip, bucket); return; }
             if (s == null) { await Err(p, 401, new Fail("login", L.S("먼저 연결하세요.", "Connect first."))); return; }
             // 쿠키로 온 바꾸는 요청은 CSRF 값도 맞아야 함. 웹소켓은 HTTP/2 에서 CONNECT 로 오고 머리글을 못 붙이므로 위의 출처 검사로 막음
-            bool bearer = q.Headers.Authorization.Count > 0; if (!bearer && q.Method is not ("GET" or "HEAD") && !path.StartsWith("/ws/") && !U.Same(q.Headers["X-CSRF"], s.Csrf)) { await Err(p, 403, new Fail("csrf", L.S("페이지를 새로 고치세요.", "Reload the page."))); return; }
+            bool bearer = Bearer(q); if (!bearer && q.Method is not ("GET" or "HEAD") && !path.StartsWith("/ws/") && !U.Same(q.Headers["X-CSRF"], s.Csrf)) { await Err(p, 403, new Fail("csrf", L.S("페이지를 새로 고치세요.", "Reload the page."))); return; }
             var c = new Ctx { H = h, S = s, Ip = ip.ToString(), Via = Addr.Plain(x.Connection.LocalIpAddress ?? IPAddress.None).ToString(), Ct = x.RequestAborted };
             if (path.StartsWith("/api/op/") && q.Method == "POST") { var a = await Body(q); var r = await Task.Run(() => Ops.Invoke(c, path[8..], a)); await Send(p, 200, new Obj("ok", true, "data", r)); return; }
             switch (path)
@@ -139,6 +139,7 @@ public sealed class Web(Host h)
         catch (Exception ex) when (ex is Microsoft.AspNetCore.Http.BadHttpRequestException or JsonException2) { if (!p.HasStarted) await Err(p, 400, new Fail("args", L.S("요청이 잘못되었습니다.", "Bad request."))); }
         catch (Exception ex) { Log.Write("web " + path + ": " + ex); if (!p.HasStarted) await Err(p, 500, new Fail("error", L.S("처리하지 못했습니다: ", "Could not do that: ") + U.Clean(ex.GetBaseException().Message, 200))); }
     }
+    static bool Bearer(HttpRequest q) => q.Headers.Authorization.ToString() is { Length: > 7 } a && a.StartsWith("Bearer ");
     static string Token(HttpRequest q) => q.Headers.Authorization.ToString() is { Length: > 7 } a && a.StartsWith("Bearer ") ? a[7..] : q.Cookies[CS];
     static void Headers(HttpResponse p, string path)
     {
@@ -146,7 +147,7 @@ public sealed class Web(Host h)
         hd.ContentSecurityPolicy = $"default-src 'none'; script-src 'self'; style-src 'self'{(term ? " 'unsafe-inline'" : "")}; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-src {(term ? "'none'" : "'self'")}; frame-ancestors {(term ? "'self'" : "'none'")}; base-uri 'none'; form-action 'none'";
     }
     static void Limit(HttpContext x, long n) { var f = x.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>(); if (f is { IsReadOnly: false }) f.MaxRequestBodySize = n; }
-    static async Task<Obj> Body(HttpRequest q) { if (q.ContentLength is 0) return new(); if (q.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true) throw new Fail("args", "content-type"); if (q.ContentLength > 4 << 20) throw new Fail("args", "size"); Limit(q.HttpContext, 4 << 20); using var r = new StreamReader(q.Body, Encoding.UTF8); return Json.ParseObj(await r.ReadToEndAsync()); }
+    static async Task<Obj> Body(HttpRequest q, int max = 4 << 20) { if (q.ContentLength is 0) return new(); if (q.ContentType?.StartsWith("application/json", StringComparison.OrdinalIgnoreCase) != true) throw new Fail("args", "content-type"); if (q.ContentLength > max) throw new Fail("args", "size"); Limit(q.HttpContext, max); using var r = new StreamReader(q.Body, Encoding.UTF8); return Json.ParseObj(await r.ReadToEndAsync()); }
     static async Task Send(HttpResponse p, int code, Obj o) { p.StatusCode = code; p.ContentType = "application/json; charset=utf-8"; var b = Encoding.UTF8.GetBytes(Json.Write(o)); p.ContentLength = b.Length; await p.Body.WriteAsync(b); }
     static Task Err(HttpResponse p, int code, Fail f) => Send(p, code, new Obj("ok", false, "code", f.Code, "error", f.Message, "extra", f.Extra));
     static async Task Text(HttpResponse p, string s, bool html = false) { p.ContentType = html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"; var b = Encoding.UTF8.GetBytes(s); p.ContentLength = b.Length; if (p.HttpContext.Request.Method != "HEAD") await p.Body.WriteAsync(b); }
@@ -186,7 +187,7 @@ public sealed class Web(Host h)
     }
     async Task AuthApi(HttpContext x, string act, Session s, NetTag tag, IPAddress ipa, string bucket)
     {
-        if (x.Request.Method != "POST") { x.Response.StatusCode = 405; return; } var a = await Body(x.Request); var ip = ipa.ToString(); var au = h.Auth; var kind = x.Request.Headers.ContainsKey("X-MN-App") ? "app" : "web"; var name = a.Str("name", "");
+        if (x.Request.Method != "POST") { x.Response.StatusCode = 405; return; } var a = await Body(x.Request, 16 << 10); var ip = ipa.ToString(); var au = h.Auth; var kind = x.Request.Headers.ContainsKey("X-MN-App") ? "app" : "web"; var name = a.Str("name", "");
         switch (act)
         {
             case "ask": { var r = au.Ask(tag.Net, ip, bucket, name, kind); await Send(x.Response, 200, new Obj("ok", true, "id", r.Id, "secret", r.Secret, "match", r.Match)); return; }
@@ -197,7 +198,7 @@ public sealed class Web(Host h)
             case "open": { var n = au.WithOpen(tag.Net, ipa, tag.Gateway, name) ?? throw new Fail("denied", L.S("이 네트워크에서는 인증이 필요합니다.", "This network needs authentication.")); await In(x, n, null); return; }
             case "ticket": await In(x, au.WithTicket(tag.Net, ip, a.Str("ticket"), name, kind), null); return;
         }
-        if (s == null) throw new Fail("login", L.S("먼저 연결하세요.", "Connect first.")); if (x.Request.Headers.Authorization.Count == 0 && !U.Same(x.Request.Headers["X-CSRF"], s.Csrf)) throw new Fail("csrf", L.S("페이지를 새로 고치세요.", "Reload the page."));
+        if (s == null) throw new Fail("login", L.S("먼저 연결하세요.", "Connect first.")); if (!Bearer(x.Request) && !U.Same(x.Request.Headers["X-CSRF"], s.Csrf)) throw new Fail("csrf", L.S("페이지를 새로 고치세요.", "Reload the page."));
         switch (act)
         {
             case "logout": if (a.Bool("forget") && s.DeviceId != null) au.RemoveDevice(s.DeviceId); au.Revoke(s.Id); x.Response.Cookies.Delete(CS, Ck(null)); if (a.Bool("forget")) x.Response.Cookies.Delete(CD, Ck(null)); await Send(x.Response, 200, new Obj("ok", true)); return;
@@ -261,7 +262,7 @@ public sealed class Web(Host h)
     }
 
     // ── 터미널 ──
-    int _terms;
+    int _terms; public int Terms => _terms;
     async Task Term(HttpContext x, Ctx c)
     {
         if (!x.WebSockets.IsWebSocketRequest) { x.Response.StatusCode = 400; return; } if (!h.Cfg.IsOn("terminal")) throw new Fail("module_off", L.S("터미널이 꺼져 있습니다. PC 에서만 켤 수 있습니다.", "The terminal is off. It can only be turned on at the PC.")); if (c.S.Role < Role.Admin || !c.S.Term) throw new Fail("forbidden", L.S("이 기기에는 터미널 권한이 없습니다.", "This device has no terminal permission.")); if (!h.Auth.Proven(c.S)) throw new Fail("need_proof", L.S("암호를 한 번 더 확인합니다.", "Please confirm your password.")); if (Demo.On) throw new Fail("demo", L.S("예시 화면입니다.", "This is a demo.")); if (_terms >= 8) throw new Fail("busy", L.S("열린 터미널이 너무 많습니다.", "Too many terminals."));

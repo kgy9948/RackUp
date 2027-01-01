@@ -53,6 +53,11 @@ public sealed class Audit
             }
             catch { return new(); }
     }
+    /// <summary>그 사이의 것 (오래된 것부터). 지금 파일과 바로 앞 파일에서</summary>
+    public List<Obj> Between(long from, long to, int max)
+    {
+        var r = new List<Obj>(); lock (_lk) foreach (var f in new[] { _p + ".1", _p }) try { if (File.Exists(f)) foreach (var l in File.ReadLines(f)) { int i = l.IndexOf("\"t\":", StringComparison.Ordinal); if (i < 0 || !long.TryParse(l.AsSpan(i + 4, Math.Max(0, l.IndexOfAny([',', '}'], i + 4) - i - 4)), out var t) || t < from || t > to) continue; if (Json.TryObj(l) is { } o) r.Add(o); if (r.Count >= max) return r; } } catch { } return r;
+    }
     /// <summary>이어진 해시 검사. 문제 있는 첫 줄 번호 (없으면 0)</summary>
     public int Verify()
     {

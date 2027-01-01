@@ -123,7 +123,7 @@ object Updater {
     }
     private fun text(u: String): String {
         val c = connect(u)
-        try { if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}"); return c.inputStream.use { it.readBytes() }.toString(Charsets.UTF_8) } finally { c.disconnect() }
+        try { if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode}"); val o = java.io.ByteArrayOutputStream(); c.inputStream.use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; o.write(b, 0, n); if (o.size() > 16 shl 20) throw IOException("too big") } }; return o.toString("UTF-8") } finally { c.disconnect() }
     }
 
     fun download(r0: Release) {
@@ -134,8 +134,9 @@ object Updater {
             var r = r0
             val out = file(r.version); val part = File(out.path + ".part")
             try {
-                // releases.json 에는 SHA-256 이 없으므로 GitHub 에서 읽어 봄 (안 되면 크기 · 서명으로 확인)
-                if (r.sha256.isEmpty()) runCatching { latestFromApi() }.getOrNull()?.let { if (it.version == r.version) r = r.copy(sha256 = it.sha256, size = if (r.size > 0) r.size else it.size) }
+                // 확인 값(SHA-256)이 빠져 있으면 GitHub → 사이트 차례로 다시 물음. 어디에도 없으면 받지 않음
+                for (ask in listOf<() -> Release?>({ latestFromApi() }, { UpdateCore.fromSite(text("$site/releases.json"), System.currentTimeMillis()) })) if (r.sha256.isEmpty()) runCatching { ask() }.getOrNull()?.let { if (it.version == r.version) r = r.copy(sha256 = it.sha256, size = if (r.size > 0) r.size else it.size) }
+                if (r.sha256.isEmpty()) throw Problem(say(UpdateCore.Bad.NO_HASH)); if (!UpdateCore.ours(r.url, r.version, web)) throw Problem(say(UpdateCore.Bad.WHERE))
                 dir().listFiles()?.forEach { it.delete() }
                 if (r.size > 0 && dir().usableSpace < r.size + (20L shl 20)) throw Problem(t("저장 공간이 부족해 받지 못했습니다. 공간을 비우고 다시 해 주세요.", "Not enough storage to download. Free some space and try again."))
                 val c = connect(r.url)
@@ -222,6 +223,8 @@ object Updater {
     }
     private fun say(b: UpdateCore.Bad): String = when (b) {
         UpdateCore.Bad.SIZE, UpdateCore.Bad.HASH -> t("파일의 확인 값이 맞지 않아 지웠습니다. 다시 받으세요.", "The checksum didn't match, so the file was deleted. Download it again.")
+        UpdateCore.Bad.NO_HASH -> t("이 릴리스에는 파일이 진짜인지 확인할 값이 없어 받지 않았습니다. 잠시 뒤 다시 해 보세요.", "This release has no checksum to verify the file, so it was not downloaded. Try again later.")
+        UpdateCore.Bad.WHERE -> t("RackUp 의 릴리스 주소가 아니라 받지 않았습니다.", "That is not a RackUp release address, so nothing was downloaded.")
         UpdateCore.Bad.NOT_APK -> t("받은 파일이 앱 설치 파일이 아니라 지웠습니다.", "The downloaded file isn't an app package and was deleted.")
         UpdateCore.Bad.PACKAGE, UpdateCore.Bad.SIGNER -> t("받은 파일이 RackUp 를 만든 곳의 것이 아니라 지웠습니다. 설치하지 않았습니다.", "The downloaded file doesn't come from the makers of RackUp. It was deleted and not installed.")
         UpdateCore.Bad.OLD -> t("받은 파일이 지금 버전보다 새것이 아니라 지웠습니다.", "The downloaded file isn't newer than this version and was deleted.")

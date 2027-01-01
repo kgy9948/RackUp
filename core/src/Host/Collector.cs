@@ -85,6 +85,8 @@ public sealed class History : IDisposable
         var r = new List<(long, float[])>(); int unit = qtr ? 900 : 60, n = qtr ? Qtr : Min, at = qtr ? Min : 0; if (_f == null) return r; var all = new byte[(long)n * Rec]; lock (_lk) { _f.Position = Head + at * (long)Rec; _f.ReadExactly(all); }
         for (long slot = Math.Max(from / unit, to / unit - n + 1); slot <= to / unit; slot++) { int o = (int)(slot % n) * Rec; if (BitConverter.ToUInt32(all, o) != (uint)slot) continue; var v = new float[10]; for (int i = 0; i < 10; i++) v[i] = BitConverter.ToSingle(all, o + 4 + i * 4); r.Add((slot * unit, v)); } return r;
     }
+    /// <summary>방금 몇 초 동안의 값들</summary>
+    public List<float[]> Recent(int secs) { long t = U.Now - secs; lock (_lk) return _live.Where(x => x.t >= t).Select(x => x.v).ToList(); }
     /// <summary>range: 10m · 1h · 6h · 24h · 7d · 30d · 1y → {t0, step, series:{키:[…]}} (최대 약 700점)</summary>
     public Obj Read(string range, List<string> keys)
     {

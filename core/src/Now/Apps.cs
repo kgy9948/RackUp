@@ -131,8 +131,8 @@ public sealed class NowApps(Host h) : IDisposable
 
     // ── 있었던 일 ──
     readonly List<Obj> _ev = new(); bool _dirty; long _saved; string P => Path.Combine(App.DataDir, "now-events.json");
-    void LoadEvents() { if (Demo.On) { lock (_ev) _ev.AddRange(NowDemo.Events()); return; } try { if (File.Exists(P)) lock (_ev) _ev.AddRange((Json.Parse(File.ReadAllText(P)) as List<object>).OfType<Obj>()); } catch (Exception ex) { Log.Write("now events: " + ex.Message); } }
-    void SaveEvents(bool force) { if (Demo.On || !_dirty || !force && Tick - _saved < 10000) return; try { string t; lock (_ev) { t = Json.Write(_ev); _dirty = false; } App.WriteAtomic(P, t); _saved = Tick; } catch (Exception ex) { Log.Write("now events: " + ex.Message); } }
+    void LoadEvents() { if (Demo.On) { lock (_ev) _ev.AddRange(NowDemo.Events()); return; } Store.Read(P, t => { var l = ((List<object>)Json.Parse(t)).OfType<Obj>().ToList(); lock (_ev) { _ev.Clear(); _ev.AddRange(l); } }); }
+    void SaveEvents(bool force) { if (Demo.On || !_dirty || !force && Tick - _saved < 10000) return; try { string t; lock (_ev) { t = Json.Write(_ev); _dirty = false; } Store.Write(P, t); _saved = Tick; } catch (Exception ex) { Log.Write("now events: " + ex.Message); } }
     void Add(Obj e) { var o = new Obj("t", U.Now); foreach (var kv in e) if (kv.Value != null) o[kv.Key] = kv.Value; lock (_ev) { _ev.Add(o); if (_ev.Count > 2000) _ev.RemoveRange(0, 500); _dirty = true; } SaveEvents(true); }
     public List<Obj> Events(int days, string id, int max)
     {
